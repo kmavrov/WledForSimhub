@@ -149,9 +149,9 @@ namespace WledForSimHub
 
         private void NormalizeGeneral()
         {
-            FlashIntervalMs = Clamp(FlashIntervalMs, 50, 5000);
-            GreenDurationSec = Clamp(GreenDurationSec, 0, 3600);
-            BrightnessPercent = Clamp(BrightnessPercent, 1, 100);
+            FlashIntervalMs = Numbers.Clamp(FlashIntervalMs, 50, 5000);
+            GreenDurationSec = Numbers.Clamp(GreenDurationSec, 0, 3600);
+            BrightnessPercent = Numbers.Clamp(BrightnessPercent, 1, 100);
         }
 
         /// <summary>Exactly one entry per flag, each with a usable look.</summary>
@@ -188,8 +188,8 @@ namespace WledForSimHub
                 Impact.Color2 = "#0000FF";
                 Impact.Effect = FlagEffect.Strobe;
             }
-            Impact.ThresholdTenths = Clamp(Impact.ThresholdTenths, 5, 500);
-            Impact.HoldSeconds = Clamp(Impact.HoldSeconds, 1, 60);
+            Impact.ThresholdTenths = Numbers.Clamp(Impact.ThresholdTenths, 5, 500);
+            Impact.HoldSeconds = Numbers.Clamp(Impact.HoldSeconds, 1, 60);
             foreach (FlagSettings state in new[] { PitLimiter, Idle, Impact })
             {
                 state.Flag = TrackFlag.None;
@@ -216,33 +216,33 @@ namespace WledForSimHub
             RepairAssist(PushToPass, AssistArea.End);
             RepairAssist(Fuel, AssistArea.Full);
 
-            AssistIntervalMs = Clamp(AssistIntervalMs, 30, 2000);
-            AssistSizePercent = Clamp(AssistSizePercent, 1, 100);
-            SpotterSizePercent = Clamp(SpotterSizePercent, 1, 100);
-            SpotterNearDistance = Clamp(SpotterNearDistance, 0, 99);
-            SpotterFarDistance = Clamp(SpotterFarDistance, SpotterNearDistance + 1, 100);
-            FuelWarningLaps = Clamp(FuelWarningLaps, 0, 100);
+            AssistIntervalMs = Numbers.Clamp(AssistIntervalMs, 30, 2000);
+            AssistSizePercent = Numbers.Clamp(AssistSizePercent, 1, 100);
+            SpotterSizePercent = Numbers.Clamp(SpotterSizePercent, 1, 100);
+            SpotterNearDistance = Numbers.Clamp(SpotterNearDistance, 0, 99);
+            SpotterFarDistance = Numbers.Clamp(SpotterFarDistance, SpotterNearDistance + 1, 100);
+            FuelWarningLaps = Numbers.Clamp(FuelWarningLaps, 0, 100);
         }
 
         /// <summary>The features that draw their own picture: rev lights, car tracker, delta and gap bars.</summary>
         private void NormalizeDisplays()
         {
             if (RevLights == null) RevLights = new RevLightSettings();
-            RevLights.StartPercent = Clamp(RevLights.StartPercent, 0, 98);
-            RevLights.ShiftPercent = Clamp(RevLights.ShiftPercent, RevLights.StartPercent + 1, 100);
+            RevLights.StartPercent = Numbers.Clamp(RevLights.StartPercent, 0, 98);
+            RevLights.ShiftPercent = Numbers.Clamp(RevLights.ShiftPercent, RevLights.StartPercent + 1, 100);
 
             if (Tracker == null) Tracker = new TrackerSettings();
-            Tracker.PlayerSize = Clamp(Tracker.PlayerSize, 1, 25);
-            Tracker.StartFinishPercent = Clamp(Tracker.StartFinishPercent, 0, 99);
-            Tracker.MaxCarsAhead = Clamp(Tracker.MaxCarsAhead, 0, 200);
-            Tracker.MaxCarsBehind = Clamp(Tracker.MaxCarsBehind, 0, 200);
-            Tracker.MaxGapSeconds = Clamp(Tracker.MaxGapSeconds, 0, 3600);
+            Tracker.PlayerSize = Numbers.Clamp(Tracker.PlayerSize, 1, 25);
+            Tracker.StartFinishPercent = Numbers.Clamp(Tracker.StartFinishPercent, 0, 99);
+            Tracker.MaxCarsAhead = Numbers.Clamp(Tracker.MaxCarsAhead, 0, 200);
+            Tracker.MaxCarsBehind = Numbers.Clamp(Tracker.MaxCarsBehind, 0, 200);
+            Tracker.MaxGapSeconds = Numbers.Clamp(Tracker.MaxGapSeconds, 0, 3600);
 
             if (Delta == null) Delta = new DeltaSettings();
-            Delta.FullScaleTenths = Clamp(Delta.FullScaleTenths, 1, 600);
+            Delta.FullScaleTenths = Numbers.Clamp(Delta.FullScaleTenths, 1, 600);
 
             if (Gap == null) Gap = new GapSettings();
-            Gap.FullScaleTenths = Clamp(Gap.FullScaleTenths, 1, 6000);
+            Gap.FullScaleTenths = Numbers.Clamp(Gap.FullScaleTenths, 1, 6000);
         }
 
         private void NormalizeDevices()
@@ -254,16 +254,16 @@ namespace WledForSimHub
                 if (device.Host == null) device.Host = "";
                 if (device.Name == null) device.Name = "";
                 if (device.Port <= 0 || device.Port > 65535) device.Port = 21324;
-                device.LedCount = Clamp(device.LedCount, 1, 4096);
-                device.BrightnessPercent = Clamp(device.BrightnessPercent, 1, 100);
+                device.LedCount = Numbers.Clamp(device.LedCount, 1, 4096);
+                device.BrightnessPercent = Numbers.Clamp(device.BrightnessPercent, 1, 100);
 
                 device.EnsureSegments();
                 foreach (SegmentSettings segment in device.Segments)
                 {
                     if (segment.Name == null) segment.Name = "";
-                    segment.Start = Clamp(segment.Start, 0, device.LedCount - 1);
-                    segment.Length = Clamp(segment.Length, 0, device.LedCount - segment.Start);
-                    segment.BrightnessPercent = Clamp(segment.BrightnessPercent, 1, 100);
+                    segment.Start = Numbers.Clamp(segment.Start, 0, device.LedCount - 1);
+                    segment.Length = Numbers.Clamp(segment.Length, 0, device.LedCount - segment.Start);
+                    segment.BrightnessPercent = Numbers.Clamp(segment.BrightnessPercent, 1, 100);
                 }
             }
         }
@@ -360,11 +360,6 @@ namespace WledForSimHub
                 case TrackFlag.Checkered: f.Color = "#FFFFFF"; f.Effect = FlagEffect.Checkered; break;
             }
             return f;
-        }
-
-        public static int Clamp(int v, int min, int max)
-        {
-            return v < min ? min : (v > max ? max : v);
         }
 
         public static bool TryParseColor(string text, out byte r, out byte g, out byte b)

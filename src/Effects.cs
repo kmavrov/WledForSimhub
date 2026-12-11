@@ -28,7 +28,7 @@ namespace WledForSimHub
         /// <summary>Size of the lit/dark blocks used by chase and checkered on a strip of this length.</summary>
         private static int BlockSize(int count)
         {
-            return Math.Max(1, Math.Min(8, count / 6));
+            return Numbers.Clamp(count / 6, 1, 8);
         }
 
         /// <param name="frame">count * 3 bytes, filled with RGB per LED.</param>
@@ -133,7 +133,7 @@ namespace WledForSimHub
             }
 
             Array.Clear(frame, 0, count * 3);
-            double fraction = Math.Max(0, Math.Min(1, (ratio - start) / (shift - start)));
+            double fraction = Numbers.Clamp01((ratio - start) / (shift - start));
             // Mirrored bars grow from both ends, so each side has half the LEDs.
             int steps = rev.Mirrored ? (count + 1) / 2 : count;
             int lit = (int)Math.Round(fraction * steps);
@@ -184,7 +184,7 @@ namespace WledForSimHub
 
             // The player goes on top of everything, a few LEDs wide so it stands out.
             byte[] player = Parse(tracker.PlayerColor);
-            int size = Math.Max(1, Math.Min(count, tracker.PlayerSize));
+            int size = Numbers.Clamp(tracker.PlayerSize, 1, count);
             int first = TrackIndex(snapshot.Player, offset, count) - (size - 1) / 2;
             for (int k = 0; k < size; k++)
             {
@@ -297,8 +297,8 @@ namespace WledForSimHub
 
         private static int GapLeds(double seconds, double full, int room)
         {
-            if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0) return 0;
-            double closeness = Math.Max(0, Math.Min(1, 1 - seconds / full));
+            if (!Numbers.IsFinite(seconds) || seconds < 0) return 0;
+            double closeness = Numbers.Clamp01(1 - seconds / full);
             return (int)Math.Round(closeness * room);
         }
 
@@ -312,7 +312,7 @@ namespace WledForSimHub
         {
             byte[] a = Parse(assist.Color);
             byte[] b = Parse(assist.Color2);
-            int size = Math.Max(1, Math.Min(count, (int)Math.Round(count * sizePercent / 100.0)));
+            int size = Numbers.Clamp((int)Math.Round(count * sizePercent / 100.0), 1, count);
             switch (assist.Area)
             {
                 case AssistArea.Full:
@@ -347,10 +347,10 @@ namespace WledForSimHub
         /// </summary>
         public static int SpotterSize(int fullPercent, double distance, int near, int far)
         {
-            if (double.IsNaN(distance) || double.IsInfinity(distance)) return fullPercent;
+            if (!Numbers.IsFinite(distance)) return fullPercent;
             double d = Math.Abs(distance);
             double closeness = far <= near ? 1 : (far - d) / (far - near);
-            closeness = Math.Max(0, Math.Min(1, closeness));
+            closeness = Numbers.Clamp01(closeness);
             return Math.Max(1, (int)Math.Round(fullPercent * (0.2 + 0.8 * closeness)));
         }
 

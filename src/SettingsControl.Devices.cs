@@ -37,8 +37,7 @@ namespace WledForSimHub
             if (active == null) return;
 
             // ---- which profile
-            StackPanel pick = new StackPanel();
-            pick.Orientation = Orientation.Horizontal;
+            StackPanel pick = Row();
             _profilePanel.Children.Add(pick);
             pick.Children.Add(Label("Active profile", 0));
             ComboBox list = new ComboBox();
@@ -54,9 +53,7 @@ namespace WledForSimHub
             };
             pick.Children.Add(list);
 
-            SHButtonSecondary add = new SHButtonSecondary();
-            add.Content = "New";
-            add.ToolTip = "Add a profile that starts as a copy of this one";
+            SHButtonSecondary add = Button("New", "Add a profile that starts as a copy of this one");
             add.Click += delegate
             {
                 lock (_plugin.SettingsLock) { Settings.AddProfile("", ""); }
@@ -64,10 +61,7 @@ namespace WledForSimHub
             };
             pick.Children.Add(add);
 
-            SHButtonSecondary addCurrent = new SHButtonSecondary();
-            addCurrent.Content = "New for this game and car";
-            addCurrent.Margin = new Thickness(8, 0, 0, 0);
-            addCurrent.ToolTip = "Add a copy of this profile that is used for the game and car you are in right now";
+            SHButtonSecondary addCurrent = Button("New for this game and car", "Add a copy of this profile that is used for the game and car you are in right now", true);
             addCurrent.Click += delegate
             {
                 string game = _plugin.CurrentGame, car = _plugin.CurrentCar;
@@ -83,10 +77,7 @@ namespace WledForSimHub
 
             if (names.Count > 1)
             {
-                SHButtonSecondary delete = new SHButtonSecondary();
-                delete.Content = "Delete";
-                delete.Margin = new Thickness(8, 0, 0, 0);
-                delete.ToolTip = "Delete this profile and its segment layouts";
+                SHButtonSecondary delete = Button("Delete", "Delete this profile and its segment layouts", true);
                 delete.Click += delegate
                 {
                     lock (_plugin.SettingsLock) { Settings.DeleteProfile(active.Name); }
@@ -96,9 +87,7 @@ namespace WledForSimHub
             }
 
             // ---- what it is for
-            StackPanel match = new StackPanel();
-            match.Orientation = Orientation.Horizontal;
-            match.Margin = new Thickness(0, 6, 0, 0);
+            StackPanel match = Row(6);
             _profilePanel.Children.Add(match);
 
             match.Children.Add(Label("Name", 0));
@@ -145,9 +134,7 @@ namespace WledForSimHub
             match.Children.Add(car2);
 
             // ---- automatic switching
-            StackPanel auto = new StackPanel();
-            auto.Orientation = Orientation.Horizontal;
-            auto.Margin = new Thickness(0, 6, 0, 0);
+            StackPanel auto = Row(6);
             _profilePanel.Children.Add(auto);
             auto.Children.Add(Toggle("Switch automatically", "When the game or car changes, switch to the profile that names it", Settings.AutoSwitchProfiles,
                 delegate(bool v) { Settings.AutoSwitchProfiles = v; }));
@@ -184,9 +171,7 @@ namespace WledForSimHub
 
             panel.Children.Add(_devicePanel);
 
-            StackPanel buttons = new StackPanel();
-            buttons.Orientation = Orientation.Horizontal;
-            buttons.Margin = new Thickness(0, 8, 0, 0);
+            StackPanel buttons = Row(8);
 
             SHButtonPrimary discover = new SHButtonPrimary();
             discover.Content = "Discover devices";
@@ -228,9 +213,7 @@ namespace WledForSimHub
             };
             buttons.Children.Add(discover);
 
-            SHButtonSecondary add = new SHButtonSecondary();
-            add.Content = "Add manually";
-            add.Margin = new Thickness(8, 0, 0, 0);
+            SHButtonSecondary add = Button("Add manually", null, true);
             add.Click += delegate
             {
                 lock (_plugin.SettingsLock)
@@ -281,8 +264,7 @@ namespace WledForSimHub
             card.Margin = new Thickness(0, 4, 0, 8);
 
             // ---- line 1: identity
-            StackPanel row = new StackPanel();
-            row.Orientation = Orientation.Horizontal;
+            StackPanel row = Row();
             card.Children.Add(row);
 
             CheckBox on = new CheckBox();
@@ -325,9 +307,7 @@ namespace WledForSimHub
             row.Children.Add(host);
 
             // ---- line 2: strip options
-            StackPanel options = new StackPanel();
-            options.Orientation = Orientation.Horizontal;
-            options.Margin = new Thickness(60, 4, 0, 0);
+            StackPanel options = Row(4, 0, 60);
             card.Children.Add(options);
 
             SmallNumber(options, "LEDs", "Total number of LEDs on the strip", delegate { return device.LedCount; }, 1, 4096,
@@ -335,9 +315,7 @@ namespace WledForSimHub
             SmallNumber(options, "Brightness %", "Brightness of this device, on top of the master brightness", delegate { return device.BrightnessPercent; }, 1, 100,
                 delegate(int v) { device.BrightnessPercent = v; });
 
-            SHButtonSecondary addSegment = new SHButtonSecondary();
-            addSegment.Content = "Add segment";
-            addSegment.ToolTip = "Split the strip: adds a segment after the last one. If the last one runs to the end of the strip it is cut in half to make room.";
+            SHButtonSecondary addSegment = Button("Add segment", "Split the strip: adds a segment after the last one. If the last one runs to the end of the strip it is cut in half to make room.");
             addSegment.Click += delegate
             {
                 lock (_plugin.SettingsLock)
@@ -363,9 +341,7 @@ namespace WledForSimHub
             }
 
             // ---- buttons (line 1)
-            SHButtonSecondary detect = new SHButtonSecondary();
-            detect.Content = "Read from device";
-            detect.ToolTip = "Fetch the name and LED count from the device";
+            SHButtonSecondary detect = Button("Read from device", "Fetch the name and LED count from the device");
             detect.Click += async delegate
             {
                 string address = host.Text.Trim();
@@ -399,10 +375,7 @@ namespace WledForSimHub
             };
             row.Children.Add(detect);
 
-            SHButtonSecondary identify = new SHButtonSecondary();
-            identify.Content = "Identify";
-            identify.Margin = new Thickness(8, 0, 0, 0);
-            identify.ToolTip = "Run a white chase over the whole strip for a few seconds, even if the device is not switched on, to see which strip it is";
+            SHButtonSecondary identify = Button("Identify", "Run a white chase over the whole strip for a few seconds, even if the device is not switched on, to see which strip it is", true);
             identify.Click += delegate
             {
                 device.Host = host.Text.Trim();
@@ -410,9 +383,7 @@ namespace WledForSimHub
             };
             row.Children.Add(identify);
 
-            SHButtonSecondary remove = new SHButtonSecondary();
-            remove.Content = "Remove";
-            remove.Margin = new Thickness(8, 0, 0, 0);
+            SHButtonSecondary remove = Button("Remove", null, true);
             remove.Click += delegate
             {
                 lock (_plugin.SettingsLock)
@@ -434,8 +405,7 @@ namespace WledForSimHub
             StackPanel block = new StackPanel();
             block.Margin = new Thickness(60, 8, 0, 0);
 
-            StackPanel range = new StackPanel();
-            range.Orientation = Orientation.Horizontal;
+            StackPanel range = Row();
             block.Children.Add(range);
 
             TextBox name = new TextBox();
@@ -459,17 +429,13 @@ namespace WledForSimHub
             range.Children.Add(Toggle("Reverse", "Draw this segment from its far end towards its first LED", segment.Reverse,
                 delegate(bool v) { segment.Reverse = v; }));
 
-            SHButtonSecondary identify = new SHButtonSecondary();
-            identify.Content = "Identify";
-            identify.ToolTip = "Run a white chase on this segment only for a few seconds. The chase runs in the segment's drawing direction.";
+            SHButtonSecondary identify = Button("Identify", "Run a white chase on this segment only for a few seconds. The chase runs in the segment's drawing direction.");
             identify.Click += delegate { _plugin.Identify(device, segment, IdentifyDurationMs); };
             range.Children.Add(identify);
 
             if (removable)
             {
-                SHButtonSecondary remove = new SHButtonSecondary();
-                remove.Content = "Remove segment";
-                remove.Margin = new Thickness(8, 0, 0, 0);
+                SHButtonSecondary remove = Button("Remove segment", null, true);
                 remove.Click += delegate
                 {
                     lock (_plugin.SettingsLock)
@@ -483,9 +449,7 @@ namespace WledForSimHub
                 range.Children.Add(remove);
             }
 
-            StackPanel shows = new StackPanel();
-            shows.Orientation = Orientation.Horizontal;
-            shows.Margin = new Thickness(0, 4, 0, 0);
+            StackPanel shows = Row(4);
             block.Children.Add(shows);
             TextBlock showsLabel = Label("Shows", 0);
             showsLabel.Opacity = 0.7;

@@ -84,18 +84,14 @@ namespace WledForSimHub
             panel.Children.Add(NumberRow("Bar is full, and the shift flash starts, at this % of the redline", rev.ShiftPercent, 1, 100,
                 delegate(int v) { rev.ShiftPercent = Math.Max(v, rev.StartPercent + 1); }));
 
-            StackPanel colors = new StackPanel();
-            colors.Orientation = Orientation.Horizontal;
-            colors.Margin = new Thickness(0, 6, 0, 2);
+            StackPanel colors = Row(6, 2);
             colors.Children.Add(Label("Bar colours", 0));
             ColorEditor(colors, "First half of the bar, #RRGGBB", delegate { return rev.ColorLow; }, delegate(string v) { rev.ColorLow = v; });
             ColorEditor(colors, "Next 30% of the bar, #RRGGBB", delegate { return rev.ColorMid; }, delegate(string v) { rev.ColorMid = v; });
             ColorEditor(colors, "Last 20% of the bar, #RRGGBB", delegate { return rev.ColorHigh; }, delegate(string v) { rev.ColorHigh = v; });
             panel.Children.Add(colors);
 
-            StackPanel shift = new StackPanel();
-            shift.Orientation = Orientation.Horizontal;
-            shift.Margin = new Thickness(0, 2, 0, 2);
+            StackPanel shift = Row(2, 2);
             CheckBox shiftFlash = Toggle("Shift flash", "Flash the whole bar in the shift colour once the shift point is reached", rev.ShiftFlash,
                 delegate(bool v) { rev.ShiftFlash = v; });
             shiftFlash.Width = 110;
@@ -104,11 +100,7 @@ namespace WledForSimHub
             ColorEditor(shift, "Shift flash colour, #RRGGBB", delegate { return rev.ShiftColor; }, delegate(string v) { rev.ShiftColor = v; });
             shift.Children.Add(Toggle("Fill from both ends", "Grow the bar from both ends towards the middle instead of from one end", rev.Mirrored,
                 delegate(bool v) { rev.Mirrored = v; }));
-            SHButtonSecondary test = new SHButtonSecondary();
-            test.Content = "Test";
-            test.ToolTip = "Sweep the bar up to the shift point";
-            test.Click += delegate { RunTest(TestKind.RevLights, TrackFlag.None); };
-            shift.Children.Add(test);
+            shift.Children.Add(TestButton(TestKind.RevLights, "Sweep the bar up to the shift point"));
             panel.Children.Add(shift);
 
             panel.Children.Add(Note("Shown while driving on segments with \"Rev lights\" ticked; the strip stays dark below the first LED's RPM. "
@@ -143,9 +135,7 @@ namespace WledForSimHub
             panel.Children.Add(StateRow(Settings.SpotterRight, "Car right", delegate { RunTest(TestKind.SpotterRight, TrackFlag.None); }, AreaPicker(Settings.SpotterRight)));
             panel.Children.Add(NumberRow("Size of the Start / End areas, % of the strip", Settings.SpotterSizePercent, 1, 100,
                 delegate(int v) { Settings.SpotterSizePercent = v; }));
-            StackPanel grow = new StackPanel();
-            grow.Orientation = Orientation.Horizontal;
-            grow.Margin = new Thickness(0, 4, 0, 2);
+            StackPanel grow = Row(4, 2);
             grow.Children.Add(Toggle("Grow as the car gets closer", "Instead of a fixed size, the light starts at a fifth of its size and grows to full size as the car alongside closes in", Settings.SpotterGrow,
                 delegate(bool v) { Settings.SpotterGrow = v; }));
             panel.Children.Add(grow);
@@ -197,9 +187,7 @@ namespace WledForSimHub
             TrackerSettings tracker = Settings.Tracker;
             StackPanel panel = new StackPanel();
 
-            StackPanel colors = new StackPanel();
-            colors.Orientation = Orientation.Horizontal;
-            colors.Margin = new Thickness(0, 2, 0, 2);
+            StackPanel colors = Row(2, 2);
             colors.Children.Add(Label("You", 0));
             ColorEditor(colors, "Your car, #RRGGBB", delegate { return tracker.PlayerColor; }, delegate(string v) { tracker.PlayerColor = v; });
             colors.Children.Add(Label("Cars ahead", 0));
@@ -210,9 +198,7 @@ namespace WledForSimHub
             ColorEditor(colors, "Start/finish line marker, #RRGGBB", delegate { return tracker.StartFinishColor; }, delegate(string v) { tracker.StartFinishColor = v; });
             panel.Children.Add(colors);
 
-            StackPanel marks = new StackPanel();
-            marks.Orientation = Orientation.Horizontal;
-            marks.Margin = new Thickness(0, 2, 0, 2);
+            StackPanel marks = Row(2, 2);
             CheckBox markLapped = Toggle("Mark lapped cars", "Give cars on a different lap from you their own colours instead of the ahead / behind ones", tracker.MarkLapped,
                 delegate(bool v) { tracker.MarkLapped = v; });
             markLapped.Margin = new Thickness(0, 0, 10, 0);
@@ -240,9 +226,7 @@ namespace WledForSimHub
             panel.Children.Add(NumberRow("Hide cars more than this many seconds away from you (0 = no limit)", tracker.MaxGapSeconds, 0, 3600,
                 delegate(int v) { tracker.MaxGapSeconds = v; }));
 
-            StackPanel toggles = new StackPanel();
-            toggles.Orientation = Orientation.Horizontal;
-            toggles.Margin = new Thickness(0, 4, 0, 2);
+            StackPanel toggles = Row(4, 2);
             toggles.Children.Add(Toggle("Show other cars", "Draw a dot for every other car", tracker.ShowOpponents,
                 delegate(bool v) { tracker.ShowOpponents = v; }));
             toggles.Children.Add(Toggle("Hide cars in the pits", "Leave out cars that are in the pit lane or their pit box", tracker.HidePitCars,
@@ -251,11 +235,7 @@ namespace WledForSimHub
                 delegate(bool v) { tracker.Centered = v; }));
             toggles.Children.Add(Toggle("Start/finish marker", "Light one LED at the start/finish line", tracker.ShowStartFinish,
                 delegate(bool v) { tracker.ShowStartFinish = v; }));
-            SHButtonSecondary test = new SHButtonSecondary();
-            test.Content = "Test";
-            test.ToolTip = "Drive one lap through a few slower cars";
-            test.Click += delegate { RunTest(TestKind.Tracker, TrackFlag.None); };
-            toggles.Children.Add(test);
+            toggles.Children.Add(TestButton(TestKind.Tracker, "Drive one lap through a few slower cars"));
             panel.Children.Add(toggles);
 
             panel.Children.Add(Note("The strip is the lap unrolled: one dot per car at its position around the track, on segments with \"Car tracker\" ticked. "
@@ -272,9 +252,7 @@ namespace WledForSimHub
             DeltaSettings delta = Settings.Delta;
             StackPanel panel = new StackPanel();
 
-            StackPanel colors = new StackPanel();
-            colors.Orientation = Orientation.Horizontal;
-            colors.Margin = new Thickness(0, 2, 0, 2);
+            StackPanel colors = Row(2, 2);
             colors.Children.Add(Label("Gaining", 0));
             ColorEditor(colors, "Faster than the reference lap, #RRGGBB", delegate { return delta.GainColor; }, delegate(string v) { delta.GainColor = v; });
             colors.Children.Add(Label("Losing", 0));
@@ -283,11 +261,7 @@ namespace WledForSimHub
             ColorEditor(colors, "The LED in the middle of the segment, #RRGGBB (#000000 hides it)", delegate { return delta.CenterColor; }, delegate(string v) { delta.CenterColor = v; });
             colors.Children.Add(Toggle("Compare with all-time best", "Use the all-time best lap as the reference instead of the best lap of this session", delta.UseAllTimeBest,
                 delegate(bool v) { delta.UseAllTimeBest = v; }));
-            SHButtonSecondary test = new SHButtonSecondary();
-            test.Content = "Test";
-            test.ToolTip = "Swing from a full gain to a full loss and back";
-            test.Click += delegate { RunTest(TestKind.Delta, TrackFlag.None); };
-            colors.Children.Add(test);
+            colors.Children.Add(TestButton(TestKind.Delta, "Swing from a full gain to a full loss and back"));
             panel.Children.Add(colors);
 
             panel.Children.Add(NumberRow("The bar is full at this many tenths of a second (10 = one second)", delta.FullScaleTenths, 1, 600,
@@ -304,20 +278,14 @@ namespace WledForSimHub
             GapSettings gap = Settings.Gap;
             StackPanel panel = new StackPanel();
 
-            StackPanel colors = new StackPanel();
-            colors.Orientation = Orientation.Horizontal;
-            colors.Margin = new Thickness(0, 2, 0, 2);
+            StackPanel colors = Row(2, 2);
             colors.Children.Add(Label("Car ahead", 0));
             ColorEditor(colors, "Bar for the car ahead of you in the standings, #RRGGBB", delegate { return gap.AheadColor; }, delegate(string v) { gap.AheadColor = v; });
             colors.Children.Add(Label("Car behind", 0));
             ColorEditor(colors, "Bar for the car behind you in the standings, #RRGGBB", delegate { return gap.BehindColor; }, delegate(string v) { gap.BehindColor = v; });
             colors.Children.Add(Label("You", 0));
             ColorEditor(colors, "The LED in the middle of the segment, #RRGGBB", delegate { return gap.CenterColor; }, delegate(string v) { gap.CenterColor = v; });
-            SHButtonSecondary test = new SHButtonSecondary();
-            test.Content = "Test";
-            test.ToolTip = "You catch the car ahead while the car behind drops away";
-            test.Click += delegate { RunTest(TestKind.Gap, TrackFlag.None); };
-            colors.Children.Add(test);
+            colors.Children.Add(TestButton(TestKind.Gap, "You catch the car ahead while the car behind drops away"));
             panel.Children.Add(colors);
 
             panel.Children.Add(NumberRow("A bar starts to appear below this gap, in tenths of a second (30 = three seconds)", gap.FullScaleTenths, 1, 6000,

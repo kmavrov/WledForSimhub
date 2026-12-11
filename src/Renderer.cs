@@ -194,9 +194,9 @@ namespace WledForSimHub
         /// <summary>Master x device x segment brightness, in ten-thousandths (10000 = full).</summary>
         private int Brightness(WledDeviceSettings device, SegmentSettings segment)
         {
-            int scale = WledSettings.Clamp(_settings.BrightnessPercent, 1, 100)
-                * WledSettings.Clamp(device.BrightnessPercent, 1, 100);
-            if (segment != null) scale = scale * WledSettings.Clamp(segment.BrightnessPercent, 1, 100) / 100;
+            int scale = Numbers.Clamp(_settings.BrightnessPercent, 1, 100)
+                * Numbers.Clamp(device.BrightnessPercent, 1, 100);
+            if (segment != null) scale = scale * Numbers.Clamp(segment.BrightnessPercent, 1, 100) / 100;
             return scale;
         }
 
@@ -282,42 +282,26 @@ namespace WledForSimHub
         private bool DrawOverlays(SegmentSettings segment, int length, Scene scene, byte[] picture)
         {
             bool drew = false;
+            int size = scene.AssistSizePercent;
 
             // Fuel, DRS and push-to-pass last for a while, so they animate at the flag
             // tempo from the shared clock. ABS and TC are short bursts with their own,
             // faster tempo, counted from when the burst began.
-            if (scene.FuelLow && segment.ShowFuel)
+            if (segment.ShowFuel)
             {
-                Effects.Overlay(_settings.Fuel, scene.AssistSizePercent, scene.ClockMs, scene.TempoMs, length, picture);
-                drew = true;
+                drew |= DrawOverlay(scene.FuelLow, _settings.Fuel, size, scene.ClockMs, scene.TempoMs, length, picture);
             }
             if (segment.ShowDrs)
             {
                 // An open DRS replaces the "available" look.
-                AssistSettings drs = scene.DrsOpen ? _settings.DrsActive : (scene.DrsAvailable ? _settings.DrsAvailable : null);
-                if (drs != null)
-                {
-                    Effects.Overlay(drs, scene.AssistSizePercent, scene.ClockMs, scene.TempoMs, length, picture);
-                    drew = true;
-                }
-                if (scene.PushToPass)
-                {
-                    Effects.Overlay(_settings.PushToPass, scene.AssistSizePercent, scene.ClockMs, scene.TempoMs, length, picture);
-                    drew = true;
-                }
+                AssistSettings drs = scene.DrsOpen ? _settings.DrsActive : _settings.DrsAvailable;
+                drew |= DrawOverlay(scene.DrsOpen || scene.DrsAvailable, drs, size, scene.ClockMs, scene.TempoMs, length, picture);
+                drew |= DrawOverlay(scene.PushToPass, _settings.PushToPass, size, scene.ClockMs, scene.TempoMs, length, picture);
             }
             if (segment.ShowAssists)
             {
-                if (scene.Tc)
-                {
-                    Effects.Overlay(_settings.Tc, scene.AssistSizePercent, scene.TcElapsedMs, scene.AssistTempoMs, length, picture);
-                    drew = true;
-                }
-                if (scene.Abs)
-                {
-                    Effects.Overlay(_settings.Abs, scene.AssistSizePercent, scene.AbsElapsedMs, scene.AssistTempoMs, length, picture);
-                    drew = true;
-                }
+                drew |= DrawOverlay(scene.Tc, _settings.Tc, size, scene.TcElapsedMs, scene.AssistTempoMs, length, picture);
+                drew |= DrawOverlay(scene.Abs, _settings.Abs, size, scene.AbsElapsedMs, scene.AssistTempoMs, length, picture);
             }
             return drew;
         }
@@ -326,18 +310,17 @@ namespace WledForSimHub
         private bool DrawSpotter(SegmentSettings segment, int length, Scene scene, byte[] picture)
         {
             if (!segment.ShowSpotter) return false;
-            bool drew = false;
-            if (scene.SpotterLeft)
-            {
-                Effects.Overlay(_settings.SpotterLeft, scene.SpotterLeftSizePercent, scene.SpotterLeftElapsedMs, scene.AssistTempoMs, length, picture);
-                drew = true;
-            }
-            if (scene.SpotterRight)
-            {
-                Effects.Overlay(_settings.SpotterRight, scene.SpotterRightSizePercent, scene.SpotterRightElapsedMs, scene.AssistTempoMs, length, picture);
-                drew = true;
-            }
+            bool drew = DrawOverlay(scene.SpotterLeft, _settings.SpotterLeft, scene.SpotterLeftSizePercent, scene.SpotterLeftElapsedMs, scene.AssistTempoMs, length, picture);
+            drew |= DrawOverlay(scene.SpotterRight, _settings.SpotterRight, scene.SpotterRightSizePercent, scene.SpotterRightElapsedMs, scene.AssistTempoMs, length, picture);
             return drew;
+        }
+
+        /// <summary>Draws one overlay if it is active. Returns whether it drew.</summary>
+        private static bool DrawOverlay(bool active, AssistSettings look, int sizePercent, int elapsedMs, int tempoMs, int length, byte[] picture)
+        {
+            if (!active) return false;
+            Effects.Overlay(look, sizePercent, elapsedMs, tempoMs, length, picture);
+            return true;
         }
 
         /// <summary>Fills a segment with a look: two colours and an effect.</summary>

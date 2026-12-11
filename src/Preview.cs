@@ -89,7 +89,7 @@ namespace WledForSimHub
         /// <summary>How far through the test we are, 0 to 1.</summary>
         public double Progress(int now)
         {
-            return Math.Min(1.0, ElapsedMs(now) / (double)Math.Max(1, DurationMs));
+            return Numbers.Clamp01(ElapsedMs(now) / (double)Math.Max(1, DurationMs));
         }
 
         /// <summary>The device being identified at <paramref name="now"/>, or null.</summary>
@@ -155,7 +155,7 @@ namespace WledForSimHub
         /// <summary>Spotter with "grow" on: the car closes in from the far distance to the near one.</summary>
         public static double SpotterDistance(int near, int far, int elapsedMs, int durationMs)
         {
-            double closing = Math.Min(1.0, elapsedMs / (double)Math.Max(1, durationMs * 3 / 4));
+            double closing = Numbers.Clamp01(elapsedMs / (double)Math.Max(1, durationMs * 3 / 4));
             return far - (far - near) * closing;
         }
 

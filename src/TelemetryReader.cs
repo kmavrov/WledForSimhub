@@ -42,8 +42,8 @@ namespace WledForSimHub
 
             t.SpotterLeft = d.SpotterCarLeft != 0;
             t.SpotterRight = d.SpotterCarRight != 0;
-            t.SpotterLeftDistance = Finite(d.SpotterCarLeftDistance, 0);
-            t.SpotterRightDistance = Finite(d.SpotterCarRightDistance, 0);
+            t.SpotterLeftDistance = Numbers.FiniteOr(d.SpotterCarLeftDistance, 0);
+            t.SpotterRightDistance = Numbers.FiniteOr(d.SpotterCarRightDistance, 0);
 
             t.GForce = ReadGForce(d);
 
@@ -89,10 +89,10 @@ namespace WledForSimHub
             if (surge.HasValue && sway.HasValue)
             {
                 double g = Math.Sqrt(surge.Value * surge.Value + sway.Value * sway.Value) / MetresPerSecondSquaredPerG;
-                if (g > 0 && !double.IsNaN(g) && !double.IsInfinity(g)) return g;
+                if (g > 0 && Numbers.IsFinite(g)) return g;
             }
             // Otherwise SimHub's own figure, which it works out from the change in speed.
-            return Math.Abs(Finite(d.GlobalAccelerationG, 0));
+            return Math.Abs(Numbers.FiniteOr(d.GlobalAccelerationG, 0));
         }
 
         private static void ReadRevs(StatusDataBase d, Telemetry t)
@@ -112,13 +112,19 @@ namespace WledForSimHub
             }
         }
 
+        /// <summary>A delta beyond this is not a lap comparison any more.</summary>
+        private const double MaxDeltaSeconds = 600;
+
         private static void ReadDelta(StatusDataBase d, bool againstAllTimeBest, Telemetry t)
         {
             double? delta = againstAllTimeBest ? d.DeltaToAllTimeBest : d.DeltaToSessionBest;
-            if (!delta.HasValue || double.IsNaN(delta.Value) || double.IsInfinity(delta.Value)) return;
+            if (!Numbers.IsFinite(delta)) return;
             t.DeltaValid = true;
-            t.DeltaSeconds = Math.Max(-600, Math.Min(600, delta.Value));
+            t.DeltaSeconds = Numbers.Clamp(delta.Value, -MaxDeltaSeconds, MaxDeltaSeconds);
         }
+
+        /// <summary>A gap beyond this is shown as this: an hour is as good as "far away".</summary>
+        private const double MaxGapSeconds = 3600;
 
         /// <summary>The cars one place ahead of and behind the player in the standings.</summary>
         private static void ReadGaps(StatusDataBase d, Telemetry t)
@@ -139,8 +145,8 @@ namespace WledForSimHub
 
                     // The gap in the standings when the game gives it, otherwise the gap on the road.
                     double? gap = o.GaptoPlayer.HasValue ? o.GaptoPlayer : o.RelativeGapToPlayer;
-                    if (!gap.HasValue || double.IsNaN(gap.Value) || double.IsInfinity(gap.Value)) continue;
-                    double seconds = Math.Min(3600, Math.Abs(gap.Value));
+                    if (!Numbers.IsFinite(gap)) continue;
+                    double seconds = Math.Min(MaxGapSeconds, Math.Abs(gap.Value));
                     if (isAhead) t.GapAheadSeconds = seconds; else t.GapBehindSeconds = seconds;
                 }
                 t.GapsValid = true;
@@ -236,14 +242,9 @@ namespace WledForSimHub
         /// <summary>Lap position as 0 to 1, whatever scale the game used.</summary>
         private static double LapFraction(double value)
         {
-            if (double.IsNaN(value) || double.IsInfinity(value)) return 0;
+            if (!Numbers.IsFinite(value)) return 0;
             if (value > 1.5) value /= 100;
             return value - Math.Floor(value);
-        }
-
-        private static double Finite(double value, double fallback)
-        {
-            return double.IsNaN(value) || double.IsInfinity(value) ? fallback : value;
         }
     }
 }

@@ -68,42 +68,48 @@ namespace WledForSimHub
         /// <summary>Whether this segment has the given feature ticked.</summary>
         public bool Shows(Feature feature)
         {
-            switch (feature)
-            {
-                case Feature.Flags: return ShowFlags;
-                case Feature.PitLimiter: return ShowPitLimiter;
-                case Feature.Assists: return ShowAssists;
-                case Feature.Spotter: return ShowSpotter;
-                case Feature.Drs: return ShowDrs;
-                case Feature.Fuel: return ShowFuel;
-                case Feature.RevLights: return ShowRevLights;
-                case Feature.Tracker: return ShowTracker;
-                case Feature.Delta: return ShowDelta;
-                case Feature.Gap: return ShowGap;
-                case Feature.Idle: return ShowIdle;
-                case Feature.Impact: return ShowImpact;
-                default: return false;
-            }
+            Tick tick;
+            return Ticks.TryGetValue(feature, out tick) && tick.Get(this);
         }
 
         public void SetShows(Feature feature, bool shown)
         {
-            switch (feature)
+            Tick tick;
+            if (Ticks.TryGetValue(feature, out tick)) tick.Set(this, shown);
+        }
+
+        /// <summary>How to read and write the stored true/false of one feature.</summary>
+        private sealed class Tick
+        {
+            public readonly Func<SegmentSettings, bool> Get;
+            public readonly Action<SegmentSettings, bool> Set;
+
+            public Tick(Func<SegmentSettings, bool> get, Action<SegmentSettings, bool> set)
             {
-                case Feature.Flags: ShowFlags = shown; break;
-                case Feature.PitLimiter: ShowPitLimiter = shown; break;
-                case Feature.Assists: ShowAssists = shown; break;
-                case Feature.Spotter: ShowSpotter = shown; break;
-                case Feature.Drs: ShowDrs = shown; break;
-                case Feature.Fuel: ShowFuel = shown; break;
-                case Feature.RevLights: ShowRevLights = shown; break;
-                case Feature.Tracker: ShowTracker = shown; break;
-                case Feature.Delta: ShowDelta = shown; break;
-                case Feature.Gap: ShowGap = shown; break;
-                case Feature.Idle: ShowIdle = shown; break;
-                case Feature.Impact: ShowImpact = shown; break;
+                Get = get;
+                Set = set;
             }
         }
+
+        /// <summary>
+        /// The one place that ties each feature to its Show field. The fields keep their
+        /// own names because those are what the settings file stores.
+        /// </summary>
+        private static readonly Dictionary<Feature, Tick> Ticks = new Dictionary<Feature, Tick>
+        {
+            { Feature.Flags, new Tick(delegate(SegmentSettings s) { return s.ShowFlags; }, delegate(SegmentSettings s, bool on) { s.ShowFlags = on; }) },
+            { Feature.PitLimiter, new Tick(delegate(SegmentSettings s) { return s.ShowPitLimiter; }, delegate(SegmentSettings s, bool on) { s.ShowPitLimiter = on; }) },
+            { Feature.Assists, new Tick(delegate(SegmentSettings s) { return s.ShowAssists; }, delegate(SegmentSettings s, bool on) { s.ShowAssists = on; }) },
+            { Feature.Spotter, new Tick(delegate(SegmentSettings s) { return s.ShowSpotter; }, delegate(SegmentSettings s, bool on) { s.ShowSpotter = on; }) },
+            { Feature.Drs, new Tick(delegate(SegmentSettings s) { return s.ShowDrs; }, delegate(SegmentSettings s, bool on) { s.ShowDrs = on; }) },
+            { Feature.Fuel, new Tick(delegate(SegmentSettings s) { return s.ShowFuel; }, delegate(SegmentSettings s, bool on) { s.ShowFuel = on; }) },
+            { Feature.RevLights, new Tick(delegate(SegmentSettings s) { return s.ShowRevLights; }, delegate(SegmentSettings s, bool on) { s.ShowRevLights = on; }) },
+            { Feature.Tracker, new Tick(delegate(SegmentSettings s) { return s.ShowTracker; }, delegate(SegmentSettings s, bool on) { s.ShowTracker = on; }) },
+            { Feature.Delta, new Tick(delegate(SegmentSettings s) { return s.ShowDelta; }, delegate(SegmentSettings s, bool on) { s.ShowDelta = on; }) },
+            { Feature.Gap, new Tick(delegate(SegmentSettings s) { return s.ShowGap; }, delegate(SegmentSettings s, bool on) { s.ShowGap = on; }) },
+            { Feature.Idle, new Tick(delegate(SegmentSettings s) { return s.ShowIdle; }, delegate(SegmentSettings s, bool on) { s.ShowIdle = on; }) },
+            { Feature.Impact, new Tick(delegate(SegmentSettings s) { return s.ShowImpact; }, delegate(SegmentSettings s, bool on) { s.ShowImpact = on; }) }
+        };
 
         public SegmentSettings Clone()
         {
@@ -113,7 +119,7 @@ namespace WledForSimHub
         /// <summary>Resolves the segment against a strip of the given length.</summary>
         public void GetRange(int total, out int start, out int length)
         {
-            start = WledSettings.Clamp(Start, 0, total - 1);
+            start = Numbers.Clamp(Start, 0, total - 1);
             int rest = total - start;
             length = Length <= 0 ? rest : Math.Min(Length, rest);
         }
@@ -163,7 +169,7 @@ namespace WledForSimHub
         /// <summary>A method, not a property, so it is not written to the settings file.</summary>
         public int GetTotalLeds()
         {
-            return WledSettings.Clamp(LedCount, 1, 4096);
+            return Numbers.Clamp(LedCount, 1, 4096);
         }
 
         /// <summary>Makes sure there is at least one segment, converting the old single range if needed.</summary>

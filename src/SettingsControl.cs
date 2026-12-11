@@ -26,6 +26,8 @@ namespace WledForSimHub
     public partial class SettingsControl : UserControl
     {
         private const int TestDurationMs = 4000;
+        /// <summary>Space between two buttons that sit next to each other.</summary>
+        private const double ButtonGap = 8;
 
         private const int IdentifyDurationMs = 4000;
 
@@ -251,6 +253,34 @@ namespace WledForSimHub
 
         // ------------------------------------------------------------------ small building blocks
 
+        /// <summary>A horizontal row: the frame every line of the settings screen is built in.</summary>
+        private static StackPanel Row(double top = 0, double bottom = 0, double left = 0)
+        {
+            StackPanel row = new StackPanel();
+            row.Orientation = Orientation.Horizontal;
+            row.Margin = new Thickness(left, top, 0, bottom);
+            return row;
+        }
+
+        /// <summary>A button. The caller attaches what it does.</summary>
+        /// <param name="spaced">Leave a gap before it, for a button that follows another control.</param>
+        private static SHButtonSecondary Button(string label, string toolTip, bool spaced = false)
+        {
+            SHButtonSecondary button = new SHButtonSecondary();
+            button.Content = label;
+            if (toolTip != null) button.ToolTip = toolTip;
+            if (spaced) button.Margin = new Thickness(ButtonGap, 0, 0, 0);
+            return button;
+        }
+
+        /// <summary>A Test button that previews one feature on the strips.</summary>
+        private SHButtonSecondary TestButton(TestKind kind, string toolTip)
+        {
+            SHButtonSecondary button = Button("Test", toolTip);
+            button.Click += delegate { RunTest(kind, TrackFlag.None); };
+            return button;
+        }
+
         private static TextBlock Label(string text, double leftMargin)
         {
             TextBlock t = new TextBlock();
@@ -272,9 +302,7 @@ namespace WledForSimHub
 
         private UIElement NumberRow(string label, int value, int min, int max, Action<int> apply)
         {
-            StackPanel row = new StackPanel();
-            row.Orientation = Orientation.Horizontal;
-            row.Margin = new Thickness(0, 2, 0, 2);
+            StackPanel row = Row(2, 2);
 
             TextBox box = new TextBox();
             box.Width = 70;
@@ -283,7 +311,7 @@ namespace WledForSimHub
             {
                 int v;
                 if (!int.TryParse(box.Text.Trim(), out v)) v = value;
-                v = WledSettings.Clamp(v, min, max);
+                v = Numbers.Clamp(v, min, max);
                 value = v;
                 box.Text = v.ToString();
                 apply(v);
@@ -311,7 +339,7 @@ namespace WledForSimHub
             {
                 int v;
                 if (!int.TryParse(box.Text.Trim(), out v)) v = get();
-                apply(WledSettings.Clamp(v, min, max));
+                apply(Numbers.Clamp(v, min, max));
                 // Other fields may have been clamped as a result (segment vs LED count).
                 lock (_plugin.SettingsLock) { Settings.Normalize(); }
                 _plugin.SettingsChanged();
@@ -404,9 +432,7 @@ namespace WledForSimHub
         /// <summary>One row with enable, two colours, effect and a test button.</summary>
         private UIElement StateRow(FlagSettings fs, string label, Action test, UIElement extra = null)
         {
-            StackPanel row = new StackPanel();
-            row.Orientation = Orientation.Horizontal;
-            row.Margin = new Thickness(0, 2, 0, 2);
+            StackPanel row = Row(2, 2);
 
             CheckBox on = new CheckBox();
             on.Content = label;
@@ -446,8 +472,7 @@ namespace WledForSimHub
 
             if (extra != null) row.Children.Add(extra);
 
-            SHButtonSecondary testButton = new SHButtonSecondary();
-            testButton.Content = "Test";
+            SHButtonSecondary testButton = Button("Test", null);
             testButton.Click += delegate { test(); };
             row.Children.Add(testButton);
             return row;

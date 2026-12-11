@@ -50,6 +50,7 @@ Beside that pipeline:
 | `WledSettings` | `Settings.cs`, `Profiles.cs` | The root of everything that is saved, and `Normalize()`, which repairs whatever was loaded. |
 | `WledDeviceSettings`, `SegmentSettings` | `DeviceSettings.cs` | A strip and its segments. |
 | `FlagSettings` and friends | `FeatureSettings.cs` | The settings of each feature. |
+| `Numbers` | `Numbers.cs` | Keeping a number in a range, and telling a usable number from NaN or infinity. Used by every layer. |
 | `SettingsControl` | `SettingsControl*.cs` | The settings screen, in three files. |
 | `WledDiscovery` | `WledDiscovery.cs` | Finding devices (mDNS) and reading their name and LED count. |
 | `ColorPicker` | `ColorPicker.cs` | The colour picker of the settings screen, borrowed from a toolkit SimHub ships, with a fallback if it is not there. |
@@ -110,16 +111,17 @@ Say the game reports something new and a segment should be able to show it. In o
    make it optional like the car positions (`Renderer.WantsTrack`).
 2. **Put it in the scene.** Add fields to `Scene` and set them in `SceneBuilder`, from the telemetry or from a
    test. Add a `TestKind`, map it in `Preview.FeatureOf`, and put any made-up test data in `Preview`.
-3. **Let a segment choose it.** Add a value to `Feature`, a `Show...` field to `SegmentSettings`, and the two
-   `case` lines in `Shows` and `SetShows`.
+3. **Let a segment choose it.** Add a value to `Feature`, a `Show...` field to `SegmentSettings`, and one line
+   in its `Ticks` table, which ties the two together.
 4. **Give it settings.** A look (`FlagSettings`, or `AssistSettings` if it covers an area) or a class of its own
    in `FeatureSettings.cs`; a field on `WledSettings`; a default and range checks in `Normalize()`.
 5. **Draw it.** Reuse `Effects.Render` or `Effects.Overlay` if it is a look; write a new `Effects.Render...`
-   if it needs a picture of its own.
+   if it needs a picture of its own. Range and "is this number usable" checks come from `Numbers`.
 6. **Give it a layer.** Call the drawing from `Renderer.DrawBase`, `DrawOverlays` or `DrawSegment`, in the place
    that gives it the right priority.
-7. **Show it in the settings screen.** A `Build...` method in `SettingsControl.Features.cs`, a line in the
-   constructor, and an entry in `ShowsChoices`.
+7. **Show it in the settings screen.** A `Build...` method in `SettingsControl.Features.cs`, built from the
+   shared blocks in `SettingsControl.cs` (`Row`, `StateRow`, `NumberRow`, `ColorEditor`, `Toggle`,
+   `TestButton`, `Note`); a line in the constructor; and an entry in `ShowsChoices`.
 8. **Test it** (`tests/`), then update the README, the changelog and the version, as described in the README's
    Development section.
 
