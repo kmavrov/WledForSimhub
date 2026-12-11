@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Project file for Windows: used by build.bat, and can be opened in Visual Studio.
+  It is deliberately the classic (non-SDK) format so that the MSBuild that ships with
+  the .NET Framework can build it without Visual Studio or a .NET SDK installed.
+
+  On Linux, build.sh compiles the same sources directly; see BUILDING.md.
+-->
+<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Release</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{6C1B3F0E-5B0A-4E0B-9C57-2B0D6A6E7A11}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>WledForSimHub</RootNamespace>
+    <AssemblyName>WledForSimHub</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <!-- The compiler inside a Wine prefix only understands C# 5. Keeping Windows on the
+         same level stops newer syntax from creeping in and breaking the Linux build. -->
+    <LangVersion>5</LangVersion>
+    <FileAlignment>512</FileAlignment>
+    <WarningLevel>4</WarningLevel>
+    <ErrorReport>prompt</ErrorReport>
+    <OutputPath>build\</OutputPath>
+    <IntermediateOutputPath>build\obj\</IntermediateOutputPath>
+    <!-- The plugin is "any CPU" and SimHub decides the bitness, so this warning is noise. -->
+    <ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>None</ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>
+
+    <!-- Where SimHub is installed. The SimHub installer sets SIMHUB_INSTALL_PATH. -->
+    <SimHubDir Condition=" '$(SimHubDir)' == '' ">$(SIMHUB_INSTALL_PATH)</SimHubDir>
+    <SimHubDir Condition=" '$(SimHubDir)' == '' ">C:\Program Files (x86)\SimHub\</SimHubDir>
+    <SimHubDir Condition=" !HasTrailingSlash('$(SimHubDir)') ">$(SimHubDir)\</SimHubDir>
+    <!-- Where the Install target copies the plugin. Normally the SimHub folder. -->
+    <InstallDir Condition=" '$(InstallDir)' == '' ">$(SimHubDir)</InstallDir>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+    <DebugType>none</DebugType>
+    <Optimize>true</Optimize>
+    <DefineConstants>TRACE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- SimHub's own assemblies: referenced where they are installed, never copied. -->
+    <Reference Include="SimHub.Plugins">
+      <HintPath>$(SimHubDir)SimHub.Plugins.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="GameReaderCommon">
+      <HintPath>$(SimHubDir)GameReaderCommon.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="SimHub.Logging">
+      <HintPath>$(SimHubDir)SimHub.Logging.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="log4net">
+      <HintPath>$(SimHubDir)log4net.dll</HintPath>
+      <SpecificVersion>False</SpecificVersion>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(SimHubDir)Newtonsoft.Json.dll</HintPath>
+      <SpecificVersion>False</SpecificVersion>
+      <Private>False</Private>
+    </Reference>
+    <!-- Only for the colour picker, which copes with this one being absent at run time. -->
+    <Reference Include="Xceed.Wpf.Toolkit">
+      <HintPath>$(SimHubDir)Xceed.Wpf.Toolkit.dll</HintPath>
+      <SpecificVersion>False</SpecificVersion>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="Microsoft.CSharp" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="src\*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="README.md" />
+    <None Include="CHANGELOG.md" />
+    <None Include="BUILDING.md" />
+    <None Include="ARCHITECTURE.md" />
+    <None Include="LICENSE" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+
+  <!-- The version is kept in two places that must agree: the code and the changelog. -->
+  <Target Name="CheckVersion" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <CodeText>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\src\AssemblyInfo.cs'))</CodeText>
+      <LogText>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\CHANGELOG.md'))</LogText>
+      <CodeVersion>$([System.Text.RegularExpressions.Regex]::Match($(CodeText), `AssemblyInformationalVersion\("([^"]*)"\)`).Groups.get_Item(1).Value)</CodeVersion>
+      <LogVersion>$([System.Text.RegularExpressions.Regex]::Match($(LogText), `(?m)^## \[([0-9][^\]]*)\]`).Groups.get_Item(1).Value)</LogVersion>
+    </PropertyGroup>
+    <Error Condition=" !Exists('$(SimHubDir)SimHub.Plugins.dll') "
+           Text="SimHub was not found in '$(SimHubDir)'. Set the SIMHUB_INSTALL_PATH environment variable to its folder." />
+    <Error Condition=" '$(CodeVersion)' == '' Or '$(CodeVersion)' != '$(LogVersion)' "
+           Text="Version mismatch: src\AssemblyInfo.cs says '$(CodeVersion)', the newest CHANGELOG.md entry is '$(LogVersion)'. Bump the version and add a changelog entry in the same commit as the change." />
+    <Message Importance="high" Text="WLED for SimHub $(CodeVersion), against SimHub in $(SimHubDir)" />
+  </Target>
+
+  <!-- The plugin is a single DLL: everything it references is already part of SimHub or
+       the .NET Framework. Without this, a machine that lacks the 4.8 targeting pack
+       gets framework support files copied next to the DLL. -->
+  <Target Name="CopyNothingButThePlugin" AfterTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- msbuild /t:Install : build, then copy the plugin into the SimHub folder. -->
+  <Target Name="Install" DependsOnTargets="Build">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(InstallDir)" />
+    <!-- Up to 0.9.4 the plugin was called WLED Flags. Left in place, SimHub would load both. -->
+    <Delete Files="$(InstallDir)WledFlagsPlugin.dll" Condition=" Exists('$(InstallDir)WledFlagsPlugin.dll') " />
+    <Message Importance="high" Text="Installed $(TargetFileName) to $(InstallDir). Restart SimHub to load it." />
+  </Target>
+</Project>

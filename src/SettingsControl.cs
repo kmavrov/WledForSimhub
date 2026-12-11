@@ -1,0 +1,473 @@
+// The plugin's settings screen, shown inside SimHub.
+//
+// It is built in code rather than XAML, because the compiler available in a Wine
+// prefix cannot compile XAML. The class is split over three files:
+//
+//   SettingsControl.cs           the screen itself, the general section, shared helpers
+//   SettingsControl.Devices.cs   profiles, devices and their segments
+//   SettingsControl.Features.cs  one section per feature
+//
+// ColorPicker.cs holds the colour picker those sections use.
+//
+// Every control writes straight into the plugin's Settings and then calls
+// SettingsChanged(), which saves. The render thread draws from those same settings on
+// its next tick, so there is no separate "apply" step.
+
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using SimHub.Plugins.Styles;
+
+namespace WledForSimHub
+{
+    public partial class SettingsControl : UserControl
+    {
+        private const int TestDurationMs = 4000;
+
+        private const int IdentifyDurationMs = 4000;
+
+        private const int TrackerTestDurationMs = 10000;
+
+        private readonly WledPlugin _plugin;
+
+        private readonly StackPanel _devicePanel = new StackPanel();
+
+        private readonly StackPanel _profilePanel = new StackPanel();
+
+        private readonly TextBlock _nowDriving = new TextBlock();
+
+        private readonly TextBlock _status = new TextBlock();
+
+        public SettingsControl(WledPlugin plugin)
+        {
+            _plugin = plugin;
+
+            StackPanel root = new StackPanel();
+            root.Margin = new Thickness(10);
+            root.Children.Add(Section("WLED FOR SIMHUB", BuildGeneral()));
+            root.Children.Add(Section("PROFILES", BuildProfiles()));
+            root.Children.Add(Section("DEVICES", BuildDevices()));
+            // The features, in the order the README describes them.
+            root.Children.Add(Section("FLAGS", BuildFlags()));
+            root.Children.Add(Section("PIT LIMITER", BuildPitLimiter()));
+            root.Children.Add(Section("IMPACT LIGHTS", BuildImpact()));
+            root.Children.Add(Section("REV LIGHTS", BuildRevLights()));
+            root.Children.Add(Section("ABS / TRACTION CONTROL", BuildAssists()));
+            root.Children.Add(Section("SPOTTER", BuildSpotter()));
+            root.Children.Add(Section("DRS / PUSH-TO-PASS", BuildDrs()));
+            root.Children.Add(Section("FUEL WARNING", BuildFuel()));
+            root.Children.Add(Section("CAR TRACKER", BuildTracker()));
+            root.Children.Add(Section("DELTA TO BEST LAP", BuildDelta()));
+            root.Children.Add(Section("GAP TO CARS AHEAD AND BEHIND", BuildGap()));
+            root.Children.Add(Section("IDLE", BuildIdle()));
+
+            ScrollViewer scroll = new ScrollViewer();
+            scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            scroll.Content = root;
+            Content = scroll;
+
+            // The plugin can change profile by itself when the game or car changes; it
+            // tells us from its own thread, so hop to the UI thread before redrawing.
+            Action onProfileChanged = delegate
+            {
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    RebuildProfiles();
+                    RebuildDevices();
+                }));
+            };
+            System.Windows.Threading.DispatcherTimer clock = new System.Windows.Threading.DispatcherTimer();
+            clock.Interval = TimeSpan.FromSeconds(1);
+            clock.Tick += delegate { ShowNowDriving(); };
+            Loaded += delegate
+            {
+                _plugin.ProfileChanged -= onProfileChanged;
+                _plugin.ProfileChanged += onProfileChanged;
+                RebuildProfiles();
+                RebuildDevices();
+                clock.Start();
+            };
+            Unloaded += delegate
+            {
+                _plugin.ProfileChanged -= onProfileChanged;
+                clock.Stop();
+            };
+        }
+
+        private WledSettings Settings
+        {
+            get { return _plugin.Settings; }
+        }
+
+        private static UIElement Section(string title, UIElement content)
+        {
+            SHSection section = new SHSection();
+            section.Title = title;
+            section.ShowSeparator = true;
+            section.Content = content;
+            return section;
+        }
+
+        // ------------------------------------------------------------------ general section
+
+        private UIElement BuildGeneral()
+        {
+            StackPanel panel = new StackPanel();
+
+            TextBlock version = new TextBlock();
+            version.Text = "Version " + WledPlugin.Version + ". An independent project, not affiliated with WLED or SimHub.";
+            version.Opacity = 0.7;
+            panel.Children.Add(version);
+
+            if (_plugin.OldPluginStillInstalled)
+            {
+                TextBlock leftover = new TextBlock();
+                leftover.Text = "The old version of this plugin, " + Legacy.OldDllName + ", is still in the SimHub folder. "
+                    + "Close SimHub and delete that file, or both will drive your strips at once.";
+                leftover.TextWrapping = TextWrapping.Wrap;
+                leftover.Foreground = Brushes.Orange;
+                leftover.Margin = new Thickness(0, 4, 0, 4);
+                panel.Children.Add(leftover);
+            }
+
+            CheckBox enabled = new CheckBox();
+            enabled.Content = "Show game telemetry on WLED devices";
+            enabled.IsChecked = Settings.Enabled;
+            enabled.Margin = new Thickness(0, 4, 0, 8);
+            RoutedEventHandler toggle = delegate
+            {
+                Settings.Enabled = enabled.IsChecked == true;
+                _plugin.SettingsChanged();
+            };
+            enabled.Checked += toggle;
+            enabled.Unchecked += toggle;
+            panel.Children.Add(enabled);
+
+            panel.Children.Add(NumberRow("Effect tempo (ms): flash and swap interval, pulse and chase scale with it", Settings.FlashIntervalMs, 50, 5000,
+                delegate(int v) { Settings.FlashIntervalMs = v; }));
+            panel.Children.Add(NumberRow("Green flag duration (s, 0 = while active)", Settings.GreenDurationSec, 0, 3600,
+                delegate(int v) { Settings.GreenDurationSec = v; }));
+            panel.Children.Add(NumberRow("Master brightness (%), multiplied by each device's own brightness", Settings.BrightnessPercent, 1, 100,
+                delegate(int v) { Settings.BrightnessPercent = v; }));
+
+            TextBlock note = new TextBlock();
+            note.Text = "Everything is sent over WLED's UDP realtime protocol: when there is nothing to show the strip returns to its own effect. "
+                + "\"Receive UDP realtime\" must be enabled in the WLED sync settings (it is by default).";
+            note.TextWrapping = TextWrapping.Wrap;
+            note.Opacity = 0.7;
+            note.Margin = new Thickness(0, 8, 0, 0);
+            panel.Children.Add(note);
+            return panel;
+        }
+
+        // ------------------------------------------------------------------ testing
+
+        /// <summary>
+        /// Starts a preview and says so, or explains why nothing would light up.
+        /// </summary>
+        /// <param name="flag">Which flag, when <paramref name="kind"/> is TestKind.Flag.</param>
+        private void RunTest(TestKind kind, TrackFlag flag)
+        {
+            Feature feature = Preview.FeatureOf(kind);
+            string name = LabelOf(feature);
+
+            int segments = 0;
+            lock (_plugin.SettingsLock)
+            {
+                foreach (WledDeviceSettings device in Settings.Devices)
+                {
+                    if (!device.Enabled || device.Segments == null) continue;
+                    foreach (SegmentSettings segment in device.Segments)
+                    {
+                        if (segment.Shows(feature)) segments++;
+                    }
+                }
+            }
+            if (segments == 0)
+            {
+                _status.Text = "Nothing to test: no segment on a switched-on device has \"" + name + "\" ticked under Shows.";
+                return;
+            }
+
+            _status.Text = "Testing " + name + " on " + segments + " segment(s).";
+            _plugin.Test(kind, flag, kind == TestKind.Tracker ? TrackerTestDurationMs : TestDurationMs);
+        }
+
+        private static string LabelOf(Feature feature)
+        {
+            foreach (ShowsChoice choice in ShowsChoices)
+            {
+                if (choice.Feature == feature) return choice.Label;
+            }
+            return feature.ToString();
+        }
+
+        /// <summary>One tick under "Shows" on a segment.</summary>
+        private sealed class ShowsChoice
+        {
+            public readonly Feature Feature;
+            public readonly string Label;
+            public readonly string ToolTip;
+
+            public ShowsChoice(Feature feature, string label, string toolTip)
+            {
+                Feature = feature;
+                Label = label;
+                ToolTip = toolTip;
+            }
+        }
+
+        /// <summary>The ticks under "Shows", in the order they appear on every segment.</summary>
+        private static readonly ShowsChoice[] ShowsChoices =
+        {
+            new ShowsChoice(Feature.Flags, "Flags",
+                "Show track flags on this segment"),
+            new ShowsChoice(Feature.PitLimiter, "Pit limiter",
+                "Show the pit limiter effect on this segment. It takes over from everything else here."),
+            new ShowsChoice(Feature.Impact, "Impact",
+                "Flash this segment after a hard hit. It takes over from everything else here, the pit limiter included."),
+            new ShowsChoice(Feature.Assists, "ABS / TC",
+                "Show ABS and traction control on this segment, on top of rev lights if it shows those. Hidden while a flag or the pit limiter is shown here."),
+            new ShowsChoice(Feature.Spotter, "Spotter",
+                "Show cars alongside on this segment, over everything except the impact lights and the pit limiter"),
+            new ShowsChoice(Feature.Drs, "DRS / P2P",
+                "Show DRS and push-to-pass on this segment. Hidden while a flag or the pit limiter is shown here."),
+            new ShowsChoice(Feature.Fuel, "Fuel",
+                "Show the low fuel warning on this segment. Hidden while a flag or the pit limiter is shown here."),
+            new ShowsChoice(Feature.RevLights, "Rev lights",
+                "Show rev lights on this segment while driving. A flag or the pit limiter replaces them while active, if this segment shows those too."),
+            new ShowsChoice(Feature.Tracker, "Car tracker",
+                "Show the car tracker on this segment while driving. Rev lights take its place if this segment shows those too, so give the two separate segments."),
+            new ShowsChoice(Feature.Delta, "Delta",
+                "Show the delta to best lap on this segment while driving. Rev lights and the car tracker take its place if this segment shows those too."),
+            new ShowsChoice(Feature.Gap, "Gap",
+                "Show the gap to the cars ahead and behind on this segment while driving. Rev lights, the car tracker and the delta bar take its place if this segment shows those too."),
+            new ShowsChoice(Feature.Idle, "Idle",
+                "Show the idle look on this segment while the game runs and it has nothing else to show, instead of going dark or handing the strip back to WLED")
+        };
+
+        // ------------------------------------------------------------------ small building blocks
+
+        private static TextBlock Label(string text, double leftMargin)
+        {
+            TextBlock t = new TextBlock();
+            t.Text = text;
+            t.VerticalAlignment = VerticalAlignment.Center;
+            t.Margin = new Thickness(leftMargin, 0, 10, 0);
+            return t;
+        }
+
+        private static TextBlock Note(string text)
+        {
+            TextBlock note = new TextBlock();
+            note.Text = text;
+            note.TextWrapping = TextWrapping.Wrap;
+            note.Opacity = 0.7;
+            note.Margin = new Thickness(0, 8, 0, 0);
+            return note;
+        }
+
+        private UIElement NumberRow(string label, int value, int min, int max, Action<int> apply)
+        {
+            StackPanel row = new StackPanel();
+            row.Orientation = Orientation.Horizontal;
+            row.Margin = new Thickness(0, 2, 0, 2);
+
+            TextBox box = new TextBox();
+            box.Width = 70;
+            box.Text = value.ToString();
+            box.LostFocus += delegate
+            {
+                int v;
+                if (!int.TryParse(box.Text.Trim(), out v)) v = value;
+                v = WledSettings.Clamp(v, min, max);
+                value = v;
+                box.Text = v.ToString();
+                apply(v);
+                _plugin.SettingsChanged();
+            };
+            row.Children.Add(box);
+            row.Children.Add(Label(label, 10));
+            return row;
+        }
+
+        /// <summary>A small labelled number box used inside device rows.</summary>
+        private TextBox SmallNumber(Panel row, string label, string tooltip, Func<int> get, int min, int max, Action<int> apply)
+        {
+            TextBlock caption = Label(label, 0);
+            caption.Margin = new Thickness(0, 0, 6, 0);
+            caption.Opacity = 0.7;
+            row.Children.Add(caption);
+
+            TextBox box = new TextBox();
+            box.Width = 55;
+            box.Margin = new Thickness(0, 0, 14, 0);
+            box.Text = get().ToString();
+            box.ToolTip = tooltip;
+            box.LostFocus += delegate
+            {
+                int v;
+                if (!int.TryParse(box.Text.Trim(), out v)) v = get();
+                apply(WledSettings.Clamp(v, min, max));
+                // Other fields may have been clamped as a result (segment vs LED count).
+                lock (_plugin.SettingsLock) { Settings.Normalize(); }
+                _plugin.SettingsChanged();
+                if (NumbersChanged != null) NumbersChanged();
+            };
+            row.Children.Add(box);
+            // Show the stored value again whenever something else changed it (clamping, Read from device).
+            NumbersChanged += delegate { box.Text = get().ToString(); };
+            return box;
+        }
+
+        /// <summary>Raised after a device number changes so its row can show clamped values.</summary>
+        private event Action NumbersChanged;
+
+        private CheckBox Toggle(string label, string tooltip, bool value, Action<bool> apply)
+        {
+            CheckBox box = new CheckBox();
+            box.Content = label;
+            box.ToolTip = tooltip;
+            box.IsChecked = value;
+            box.Margin = new Thickness(0, 0, 16, 0);
+            box.VerticalAlignment = VerticalAlignment.Center;
+            RoutedEventHandler toggle = delegate
+            {
+                apply(box.IsChecked == true);
+                _plugin.SettingsChanged();
+            };
+            box.Checked += toggle;
+            box.Unchecked += toggle;
+            return box;
+        }
+
+        /// <summary>
+        /// One colour: a picker to choose it by eye, and a #RRGGBB box to type or paste
+        /// an exact value. The two always show the same colour.
+        /// </summary>
+        private void ColorEditor(Panel row, string tooltip, Func<string> get, Action<string> set)
+        {
+            TextBox box = new TextBox();
+            box.Width = 72;
+            box.Margin = new Thickness(0, 0, 12, 0);
+            box.Text = get();
+            box.ToolTip = tooltip;
+
+            // Picking a colour takes effect at once, so it can be watched on the strip
+            // while a test runs. It is saved when the picker closes, not on every step of
+            // a drag in its Advanced tab.
+            Action<string> showInPicker;
+            UIElement picker = ColorPicker.TryCreate(get(), tooltip,
+                delegate(string picked)
+                {
+                    if (picked == get()) return;
+                    set(picked);
+                    box.Text = picked;
+                },
+                delegate { _plugin.SettingsChanged(); },
+                out showInPicker);
+
+            if (picker == null)
+            {
+                // No picker available (see ColorPicker.cs): a plain swatch shows the colour.
+                Border swatch = new Border();
+                swatch.Width = 22;
+                swatch.Height = 22;
+                swatch.BorderThickness = new Thickness(1);
+                swatch.BorderBrush = Brushes.Gray;
+                swatch.Margin = new Thickness(0, 0, 6, 0);
+                swatch.Background = new SolidColorBrush(ColorPicker.Parse(get()));
+                showInPicker = delegate(string hex) { swatch.Background = new SolidColorBrush(ColorPicker.Parse(hex)); };
+                picker = swatch;
+            }
+
+            box.LostFocus += delegate
+            {
+                byte r, g, b;
+                if (WledSettings.TryParseColor(box.Text, out r, out g, out b))
+                {
+                    set(ColorPicker.ToHex(Color.FromRgb(r, g, b)));
+                    _plugin.SettingsChanged();
+                }
+                // Typed nonsense: put back what is stored.
+                box.Text = get();
+                showInPicker(get());
+            };
+
+            row.Children.Add(picker);
+            row.Children.Add(box);
+        }
+
+        /// <summary>One row with enable, two colours, effect and a test button.</summary>
+        private UIElement StateRow(FlagSettings fs, string label, Action test, UIElement extra = null)
+        {
+            StackPanel row = new StackPanel();
+            row.Orientation = Orientation.Horizontal;
+            row.Margin = new Thickness(0, 2, 0, 2);
+
+            CheckBox on = new CheckBox();
+            on.Content = label;
+            // Wide enough for the longest label, "Traction control", so the colour picker never covers it.
+            on.Width = 140;
+            on.VerticalAlignment = VerticalAlignment.Center;
+            on.IsChecked = fs.Enabled;
+            RoutedEventHandler toggle = delegate
+            {
+                fs.Enabled = on.IsChecked == true;
+                _plugin.SettingsChanged();
+            };
+            on.Checked += toggle;
+            on.Unchecked += toggle;
+            row.Children.Add(on);
+
+            ColorEditor(row, "Main colour as #RRGGBB",
+                delegate { return fs.Color; }, delegate(string v) { fs.Color = v; });
+            ColorEditor(row, "Second colour as #RRGGBB: the other side of flash, pulse, chase, alternate and checkered, and the second half of strobe. Not used by solid.",
+                delegate { return fs.Color2; }, delegate(string v) { fs.Color2 = v; });
+
+            ComboBox effect = new ComboBox();
+            effect.Width = 120;
+            effect.Margin = new Thickness(0, 0, 12, 0);
+            effect.ToolTip = "Solid: main colour only. Flash: whole strip switches between the two colours. Pulse: smooth fade between them. "
+                + "Chase: blocks travelling along the strip. Alternate: two halves that swap. Checkered: small blocks that swap. "
+                + "Strobe: the two halves take turns double-flashing, like an emergency vehicle.";
+            foreach (FlagEffect e in WledSettings.AllEffects) effect.Items.Add(e);
+            effect.SelectedItem = fs.Effect;
+            effect.SelectionChanged += delegate
+            {
+                if (effect.SelectedItem == null) return;
+                fs.Effect = (FlagEffect)effect.SelectedItem;
+                _plugin.SettingsChanged();
+            };
+            row.Children.Add(effect);
+
+            if (extra != null) row.Children.Add(extra);
+
+            SHButtonSecondary testButton = new SHButtonSecondary();
+            testButton.Content = "Test";
+            testButton.Click += delegate { test(); };
+            row.Children.Add(testButton);
+            return row;
+        }
+
+        private UIElement AreaPicker(AssistSettings assist)
+        {
+            ComboBox area = new ComboBox();
+            area.Width = 100;
+            area.Margin = new Thickness(0, 0, 12, 0);
+            area.ToolTip = "Which part of the strip this covers. Start is the device's first LED (or the far end when the device is reversed).";
+            foreach (AssistArea a in new[] { AssistArea.Start, AssistArea.End, AssistArea.BothEnds, AssistArea.Full }) area.Items.Add(a);
+            area.SelectedItem = assist.Area;
+            area.SelectionChanged += delegate
+            {
+                if (area.SelectedItem == null) return;
+                assist.Area = (AssistArea)area.SelectedItem;
+                _plugin.SettingsChanged();
+            };
+            return area;
+        }
+    }
+}

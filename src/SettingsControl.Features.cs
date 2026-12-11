@@ -1,0 +1,341 @@
+// Settings screen: one section per feature, in the order the README describes them.
+//
+// Most sections are a row or two from the shared building blocks (StateRow for a look
+// with two colours and an effect, NumberRow, ColorEditor, Toggle) and a note.
+
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using SimHub.Plugins.Styles;
+
+namespace WledForSimHub
+{
+    public partial class SettingsControl
+    {
+        // ------------------------------------------------------------------ flags
+
+        private UIElement BuildFlags()
+        {
+            StackPanel panel = new StackPanel();
+            foreach (TrackFlag flag in WledSettings.AllFlags)
+            {
+                FlagSettings fs = Settings.Find(flag);
+                if (fs != null) panel.Children.Add(FlagRow(fs));
+            }
+            TextBlock note = new TextBlock();
+            note.Text = "When several flags are active the most important one wins: black, checkered, yellow, blue, orange, white, green. "
+                + "Each flag has a main colour, a second colour and an effect. Test lights every device that is switched on for a few seconds.";
+            note.TextWrapping = TextWrapping.Wrap;
+            note.Opacity = 0.7;
+            note.Margin = new Thickness(0, 8, 0, 0);
+            panel.Children.Add(note);
+            return panel;
+        }
+
+        private UIElement FlagRow(FlagSettings fs)
+        {
+            return StateRow(fs, fs.Flag.ToString(), delegate { RunTest(TestKind.Flag, fs.Flag); });
+        }
+
+        // ------------------------------------------------------------------ pit limiter
+
+        private UIElement BuildPitLimiter()
+        {
+            StackPanel panel = new StackPanel();
+            panel.Children.Add(StateRow(Settings.PitLimiter, "Pit limiter", delegate { RunTest(TestKind.PitLimiter, TrackFlag.None); }));
+            panel.Children.Add(Note("Shown while the pit limiter is on, on segments with \"Pit limiter\" ticked. It replaces flags and rev lights on those devices."));
+            return panel;
+        }
+
+        // ------------------------------------------------------------------ impact lights
+
+        private UIElement BuildImpact()
+        {
+            ImpactSettings impact = Settings.Impact;
+            StackPanel panel = new StackPanel();
+            panel.Children.Add(StateRow(impact, "Impact", delegate { RunTest(TestKind.Impact, TrackFlag.None); }));
+            panel.Children.Add(NumberRow("Flash at this G-force or more, in tenths of a G (100 = 10 G)", impact.ThresholdTenths, 5, 500,
+                delegate(int v) { impact.ThresholdTenths = v; }));
+            panel.Children.Add(NumberRow("Keep flashing for this many seconds after the hit", impact.HoldSeconds, 1, 60,
+                delegate(int v) { impact.HoldSeconds = v; }));
+            panel.Children.Add(Note("Flashes segments with \"Impact\" ticked when the car's G-force reaches the limit, which is what a crash or a hard hit does. "
+                + "It takes over from everything else on those segments. The default is blue on both halves, like an ambulance: make the second colour red for a police car. "
+                + "The G-force counts braking and cornering too, and leaves out the vertical part, so set the limit above what the car reaches on its own: "
+                + "about 2 G for a GT car, up to 5 or 6 for a fast single-seater. Not every game reports accelerations; for those SimHub's figure from the change in speed is used."));
+            return panel;
+        }
+
+        // ------------------------------------------------------------------ rev lights
+
+        private UIElement BuildRevLights()
+        {
+            RevLightSettings rev = Settings.RevLights;
+            StackPanel panel = new StackPanel();
+
+            panel.Children.Add(NumberRow("First LED lights at this % of the redline", rev.StartPercent, 0, 98,
+                delegate(int v)
+                {
+                    rev.StartPercent = v;
+                    if (rev.ShiftPercent <= v) rev.ShiftPercent = v + 1;
+                }));
+            panel.Children.Add(NumberRow("Bar is full, and the shift flash starts, at this % of the redline", rev.ShiftPercent, 1, 100,
+                delegate(int v) { rev.ShiftPercent = Math.Max(v, rev.StartPercent + 1); }));
+
+            StackPanel colors = new StackPanel();
+            colors.Orientation = Orientation.Horizontal;
+            colors.Margin = new Thickness(0, 6, 0, 2);
+            colors.Children.Add(Label("Bar colours", 0));
+            ColorEditor(colors, "First half of the bar, #RRGGBB", delegate { return rev.ColorLow; }, delegate(string v) { rev.ColorLow = v; });
+            ColorEditor(colors, "Next 30% of the bar, #RRGGBB", delegate { return rev.ColorMid; }, delegate(string v) { rev.ColorMid = v; });
+            ColorEditor(colors, "Last 20% of the bar, #RRGGBB", delegate { return rev.ColorHigh; }, delegate(string v) { rev.ColorHigh = v; });
+            panel.Children.Add(colors);
+
+            StackPanel shift = new StackPanel();
+            shift.Orientation = Orientation.Horizontal;
+            shift.Margin = new Thickness(0, 2, 0, 2);
+            CheckBox shiftFlash = Toggle("Shift flash", "Flash the whole bar in the shift colour once the shift point is reached", rev.ShiftFlash,
+                delegate(bool v) { rev.ShiftFlash = v; });
+            shiftFlash.Width = 110;
+            shiftFlash.Margin = new Thickness(0);
+            shift.Children.Add(shiftFlash);
+            ColorEditor(shift, "Shift flash colour, #RRGGBB", delegate { return rev.ShiftColor; }, delegate(string v) { rev.ShiftColor = v; });
+            shift.Children.Add(Toggle("Fill from both ends", "Grow the bar from both ends towards the middle instead of from one end", rev.Mirrored,
+                delegate(bool v) { rev.Mirrored = v; }));
+            SHButtonSecondary test = new SHButtonSecondary();
+            test.Content = "Test";
+            test.ToolTip = "Sweep the bar up to the shift point";
+            test.Click += delegate { RunTest(TestKind.RevLights, TrackFlag.None); };
+            shift.Children.Add(test);
+            panel.Children.Add(shift);
+
+            panel.Children.Add(Note("Shown while driving on segments with \"Rev lights\" ticked; the strip stays dark below the first LED's RPM. "
+                + "The redline comes from SimHub's car settings (per gear when the car has it), otherwise from the game's maximum RPM. "
+                + "The bar runs from the device's first LED; use Reverse on the device to flip it."));
+            return panel;
+        }
+
+        // ------------------------------------------------------------------ ABS / traction control
+
+        private UIElement BuildAssists()
+        {
+            StackPanel panel = new StackPanel();
+            panel.Children.Add(StateRow(Settings.Abs, "ABS", delegate { RunTest(TestKind.Abs, TrackFlag.None); }, AreaPicker(Settings.Abs)));
+            panel.Children.Add(StateRow(Settings.Tc, "Traction control", delegate { RunTest(TestKind.Tc, TrackFlag.None); }, AreaPicker(Settings.Tc)));
+            panel.Children.Add(NumberRow("Tempo (ms) of the ABS / TC effects", Settings.AssistIntervalMs, 30, 2000,
+                delegate(int v) { Settings.AssistIntervalMs = v; }));
+            panel.Children.Add(NumberRow("Size of the Start / End areas, % of the strip", Settings.AssistSizePercent, 1, 100,
+                delegate(int v) { Settings.AssistSizePercent = v; }));
+            panel.Children.Add(Note("Shown while ABS or traction control is intervening, on segments with \"ABS / TC\" ticked. "
+                + "They are drawn over their area on top of the rev lights, and are hidden while a flag or the pit limiter is shown on that device. "
+                + "Not every game reports them."));
+            return panel;
+        }
+
+        // ------------------------------------------------------------------ spotter
+
+        private UIElement BuildSpotter()
+        {
+            StackPanel panel = new StackPanel();
+            panel.Children.Add(StateRow(Settings.SpotterLeft, "Car left", delegate { RunTest(TestKind.SpotterLeft, TrackFlag.None); }, AreaPicker(Settings.SpotterLeft)));
+            panel.Children.Add(StateRow(Settings.SpotterRight, "Car right", delegate { RunTest(TestKind.SpotterRight, TrackFlag.None); }, AreaPicker(Settings.SpotterRight)));
+            panel.Children.Add(NumberRow("Size of the Start / End areas, % of the strip", Settings.SpotterSizePercent, 1, 100,
+                delegate(int v) { Settings.SpotterSizePercent = v; }));
+            StackPanel grow = new StackPanel();
+            grow.Orientation = Orientation.Horizontal;
+            grow.Margin = new Thickness(0, 4, 0, 2);
+            grow.Children.Add(Toggle("Grow as the car gets closer", "Instead of a fixed size, the light starts at a fifth of its size and grows to full size as the car alongside closes in", Settings.SpotterGrow,
+                delegate(bool v) { Settings.SpotterGrow = v; }));
+            panel.Children.Add(grow);
+            panel.Children.Add(NumberRow("Full size at this distance or closer (the game's unit, normally metres)", Settings.SpotterNearDistance, 0, 99,
+                delegate(int v)
+                {
+                    Settings.SpotterNearDistance = v;
+                    if (Settings.SpotterFarDistance <= v) Settings.SpotterFarDistance = v + 1;
+                }));
+            panel.Children.Add(NumberRow("Smallest size at this distance or further", Settings.SpotterFarDistance, 1, 100,
+                delegate(int v) { Settings.SpotterFarDistance = Math.Max(v, Settings.SpotterNearDistance + 1); }));
+            panel.Children.Add(Note("Lights one end of the strip while a car is alongside, on segments with \"Spotter\" ticked. "
+                + "By default left is the start of the strip and right is the end: swap the areas, or tick Reverse on the device, if your strip runs the other way. "
+                + "It is drawn over flags, rev lights and the car tracker, but not over the impact lights or the pit limiter. Animated effects use the ABS / TC tempo. Not every game reports cars alongside."));
+            return panel;
+        }
+
+        // ------------------------------------------------------------------ DRS / push-to-pass
+
+        private UIElement BuildDrs()
+        {
+            StackPanel panel = new StackPanel();
+            panel.Children.Add(StateRow(Settings.DrsAvailable, "DRS available", delegate { RunTest(TestKind.DrsAvailable, TrackFlag.None); }, AreaPicker(Settings.DrsAvailable)));
+            panel.Children.Add(StateRow(Settings.DrsActive, "DRS open", delegate { RunTest(TestKind.DrsActive, TrackFlag.None); }, AreaPicker(Settings.DrsActive)));
+            panel.Children.Add(StateRow(Settings.PushToPass, "Push-to-pass", delegate { RunTest(TestKind.PushToPass, TrackFlag.None); }, AreaPicker(Settings.PushToPass)));
+            panel.Children.Add(Note("Shown on segments with \"DRS / P2P\" ticked, over their area on top of rev lights, the car tracker and the other bars (the area size is the ABS / TC one). "
+                + "While DRS is open its look replaces the \"available\" one. Only games and cars that have DRS or push-to-pass report them."));
+            return panel;
+        }
+
+        // ------------------------------------------------------------------ fuel warning
+
+        private UIElement BuildFuel()
+        {
+            StackPanel panel = new StackPanel();
+            panel.Children.Add(StateRow(Settings.Fuel, "Low fuel", delegate { RunTest(TestKind.Fuel, TrackFlag.None); }, AreaPicker(Settings.Fuel)));
+            panel.Children.Add(NumberRow("Warn when this many laps of fuel or fewer are left (0 = use SimHub's own fuel alert for the car)", Settings.FuelWarningLaps, 0, 100,
+                delegate(int v) { Settings.FuelWarningLaps = v; }));
+            panel.Children.Add(Note("Shown on segments with \"Fuel\" ticked for as long as fuel is low. It covers its area on top of rev lights, the car tracker or idle, "
+                + "so with the default Full area it is best on a small segment of its own; pick Start or End to share a segment (their size is the ABS / TC area size). "
+                + "The laps left are SimHub's estimate, which needs a lap or two of driving before it appears."));
+            return panel;
+        }
+
+        // ------------------------------------------------------------------ car tracker
+
+        private UIElement BuildTracker()
+        {
+            TrackerSettings tracker = Settings.Tracker;
+            StackPanel panel = new StackPanel();
+
+            StackPanel colors = new StackPanel();
+            colors.Orientation = Orientation.Horizontal;
+            colors.Margin = new Thickness(0, 2, 0, 2);
+            colors.Children.Add(Label("You", 0));
+            ColorEditor(colors, "Your car, #RRGGBB", delegate { return tracker.PlayerColor; }, delegate(string v) { tracker.PlayerColor = v; });
+            colors.Children.Add(Label("Cars ahead", 0));
+            ColorEditor(colors, "Cars classified ahead of you, #RRGGBB", delegate { return tracker.AheadColor; }, delegate(string v) { tracker.AheadColor = v; });
+            colors.Children.Add(Label("Cars behind", 0));
+            ColorEditor(colors, "Cars classified behind you, #RRGGBB", delegate { return tracker.BehindColor; }, delegate(string v) { tracker.BehindColor = v; });
+            colors.Children.Add(Label("Start/finish", 0));
+            ColorEditor(colors, "Start/finish line marker, #RRGGBB", delegate { return tracker.StartFinishColor; }, delegate(string v) { tracker.StartFinishColor = v; });
+            panel.Children.Add(colors);
+
+            StackPanel marks = new StackPanel();
+            marks.Orientation = Orientation.Horizontal;
+            marks.Margin = new Thickness(0, 2, 0, 2);
+            CheckBox markLapped = Toggle("Mark lapped cars", "Give cars on a different lap from you their own colours instead of the ahead / behind ones", tracker.MarkLapped,
+                delegate(bool v) { tracker.MarkLapped = v; });
+            markLapped.Margin = new Thickness(0, 0, 10, 0);
+            marks.Children.Add(markLapped);
+            marks.Children.Add(Label("Lapping you", 0));
+            ColorEditor(marks, "A car a lap or more ahead of you, #RRGGBB", delegate { return tracker.LappingColor; }, delegate(string v) { tracker.LappingColor = v; });
+            marks.Children.Add(Label("Backmarker", 0));
+            ColorEditor(marks, "A car a lap or more behind you, #RRGGBB", delegate { return tracker.BackmarkerColor; }, delegate(string v) { tracker.BackmarkerColor = v; });
+            CheckBox markClasses = Toggle("Mark other classes", "Give cars of another class their own colour, whatever their position", tracker.MarkOtherClasses,
+                delegate(bool v) { tracker.MarkOtherClasses = v; });
+            markClasses.Margin = new Thickness(0, 0, 10, 0);
+            marks.Children.Add(markClasses);
+            ColorEditor(marks, "Cars of another class, #RRGGBB", delegate { return tracker.OtherClassColor; }, delegate(string v) { tracker.OtherClassColor = v; });
+            panel.Children.Add(marks);
+
+            panel.Children.Add(NumberRow("LEDs used for your car", tracker.PlayerSize, 1, 25,
+                delegate(int v) { tracker.PlayerSize = v; }));
+            panel.Children.Add(NumberRow("Start/finish line position along the strip, % (not used when centred)", tracker.StartFinishPercent, 0, 99,
+                delegate(int v) { tracker.StartFinishPercent = v; }));
+
+            panel.Children.Add(NumberRow("Cars to show ahead of you on the road, nearest first (0 = all)", tracker.MaxCarsAhead, 0, 200,
+                delegate(int v) { tracker.MaxCarsAhead = v; }));
+            panel.Children.Add(NumberRow("Cars to show behind you on the road, nearest first (0 = all)", tracker.MaxCarsBehind, 0, 200,
+                delegate(int v) { tracker.MaxCarsBehind = v; }));
+            panel.Children.Add(NumberRow("Hide cars more than this many seconds away from you (0 = no limit)", tracker.MaxGapSeconds, 0, 3600,
+                delegate(int v) { tracker.MaxGapSeconds = v; }));
+
+            StackPanel toggles = new StackPanel();
+            toggles.Orientation = Orientation.Horizontal;
+            toggles.Margin = new Thickness(0, 4, 0, 2);
+            toggles.Children.Add(Toggle("Show other cars", "Draw a dot for every other car", tracker.ShowOpponents,
+                delegate(bool v) { tracker.ShowOpponents = v; }));
+            toggles.Children.Add(Toggle("Hide cars in the pits", "Leave out cars that are in the pit lane or their pit box", tracker.HidePitCars,
+                delegate(bool v) { tracker.HidePitCars = v; }));
+            toggles.Children.Add(Toggle("Keep me centred", "Keep your car in the middle of the strip and move the lap past it. Better for a straight strip; leave off for a strip laid out as a loop.", tracker.Centered,
+                delegate(bool v) { tracker.Centered = v; }));
+            toggles.Children.Add(Toggle("Start/finish marker", "Light one LED at the start/finish line", tracker.ShowStartFinish,
+                delegate(bool v) { tracker.ShowStartFinish = v; }));
+            SHButtonSecondary test = new SHButtonSecondary();
+            test.Content = "Test";
+            test.ToolTip = "Drive one lap through a few slower cars";
+            test.Click += delegate { RunTest(TestKind.Tracker, TrackFlag.None); };
+            toggles.Children.Add(test);
+            panel.Children.Add(toggles);
+
+            panel.Children.Add(Note("The strip is the lap unrolled: one dot per car at its position around the track, on segments with \"Car tracker\" ticked. "
+                + "The colours follow the race classification (ahead or behind you in the standings), while the \"cars to show\" limits count the nearest cars on the road. "
+                + "The test pretends a lap takes 90 seconds, so the time limit can be tried. "
+                + "Flags and the pit limiter replace it while active; a device that also shows rev lights shows those instead. Not every game reports other cars."));
+            return panel;
+        }
+
+        // ------------------------------------------------------------------ delta to best lap
+
+        private UIElement BuildDelta()
+        {
+            DeltaSettings delta = Settings.Delta;
+            StackPanel panel = new StackPanel();
+
+            StackPanel colors = new StackPanel();
+            colors.Orientation = Orientation.Horizontal;
+            colors.Margin = new Thickness(0, 2, 0, 2);
+            colors.Children.Add(Label("Gaining", 0));
+            ColorEditor(colors, "Faster than the reference lap, #RRGGBB", delegate { return delta.GainColor; }, delegate(string v) { delta.GainColor = v; });
+            colors.Children.Add(Label("Losing", 0));
+            ColorEditor(colors, "Slower than the reference lap, #RRGGBB", delegate { return delta.LossColor; }, delegate(string v) { delta.LossColor = v; });
+            colors.Children.Add(Label("Middle marker", 0));
+            ColorEditor(colors, "The LED in the middle of the segment, #RRGGBB (#000000 hides it)", delegate { return delta.CenterColor; }, delegate(string v) { delta.CenterColor = v; });
+            colors.Children.Add(Toggle("Compare with all-time best", "Use the all-time best lap as the reference instead of the best lap of this session", delta.UseAllTimeBest,
+                delegate(bool v) { delta.UseAllTimeBest = v; }));
+            SHButtonSecondary test = new SHButtonSecondary();
+            test.Content = "Test";
+            test.ToolTip = "Swing from a full gain to a full loss and back";
+            test.Click += delegate { RunTest(TestKind.Delta, TrackFlag.None); };
+            colors.Children.Add(test);
+            panel.Children.Add(colors);
+
+            panel.Children.Add(NumberRow("The bar is full at this many tenths of a second (10 = one second)", delta.FullScaleTenths, 1, 600,
+                delegate(int v) { delta.FullScaleTenths = v; }));
+            panel.Children.Add(Note("Shown while driving on segments with \"Delta\" ticked: the bar grows from the middle towards the end of the segment while you gain time on your best lap, "
+                + "and towards the start while you lose it. Tick Reverse on the segment to swap the sides. There is nothing to show until a reference lap exists."));
+            return panel;
+        }
+
+        // ------------------------------------------------------------------ gap bars
+
+        private UIElement BuildGap()
+        {
+            GapSettings gap = Settings.Gap;
+            StackPanel panel = new StackPanel();
+
+            StackPanel colors = new StackPanel();
+            colors.Orientation = Orientation.Horizontal;
+            colors.Margin = new Thickness(0, 2, 0, 2);
+            colors.Children.Add(Label("Car ahead", 0));
+            ColorEditor(colors, "Bar for the car ahead of you in the standings, #RRGGBB", delegate { return gap.AheadColor; }, delegate(string v) { gap.AheadColor = v; });
+            colors.Children.Add(Label("Car behind", 0));
+            ColorEditor(colors, "Bar for the car behind you in the standings, #RRGGBB", delegate { return gap.BehindColor; }, delegate(string v) { gap.BehindColor = v; });
+            colors.Children.Add(Label("You", 0));
+            ColorEditor(colors, "The LED in the middle of the segment, #RRGGBB", delegate { return gap.CenterColor; }, delegate(string v) { gap.CenterColor = v; });
+            SHButtonSecondary test = new SHButtonSecondary();
+            test.Content = "Test";
+            test.ToolTip = "You catch the car ahead while the car behind drops away";
+            test.Click += delegate { RunTest(TestKind.Gap, TrackFlag.None); };
+            colors.Children.Add(test);
+            panel.Children.Add(colors);
+
+            panel.Children.Add(NumberRow("A bar starts to appear below this gap, in tenths of a second (30 = three seconds)", gap.FullScaleTenths, 1, 6000,
+                delegate(int v) { gap.FullScaleTenths = v; }));
+            panel.Children.Add(Note("Shown while driving on segments with \"Gap\" ticked. You are the LED in the middle. The bar towards the end of the segment is the car one place ahead of you: it grows as you catch it and fills its half when you are on its bumper. "
+                + "The bar towards the start is the car one place behind, growing as it catches you. Tick Reverse on the segment to swap the sides. Not every game reports gaps."));
+            return panel;
+        }
+
+        // ------------------------------------------------------------------ idle
+
+        private UIElement BuildIdle()
+        {
+            StackPanel panel = new StackPanel();
+            panel.Children.Add(StateRow(Settings.Idle, "Idle", delegate { RunTest(TestKind.Idle, TrackFlag.None); }));
+            panel.Children.Add(Note("The resting look of a segment with \"Idle\" ticked: shown whenever the game is running, paused or not, and the segment has nothing else to show. "
+                + "ABS / TC and the spotter still draw on top of it. A strip with an idle segment stays with the plugin for as long as the game runs, so its other segments are never left waiting on WLED's own effect."));
+            return panel;
+        }
+    }
+}

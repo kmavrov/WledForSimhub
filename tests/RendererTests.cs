@@ -1,0 +1,406 @@
+// The Renderer from the outside: telemetry and previews go in, frames come out.
+//
+// These tests drive Tick() with made-up times and a fake sender, so they cover what
+// the drawing tests cannot: which layer wins on a segment, how segments share a strip,
+// and when the plugin takes a strip and when it hands it back.
+
+using System;
+using WledForSimHub;
+
+namespace WledForSimHub.Tests
+{
+    public static class RendererTests
+    {
+        /// <summary>A moment well after start, so that the empty first telemetry counts as stale.</summary>
+        private const int T0 = 10000;
+
+        private static readonly string[] Legend =
+        {
+            "FFB400=y", "00FF00=g", "0000FF=b", "FFFFFF=w", "FF0000=r", "FF00FF=m", "FF6400=a", "00C8FF=t", "181818=i"
+        };
+
+        /// <summary>A renderer with one strip of one segment, and the game's side of things.</summary>
+        private sealed class Rig
+        {
+            public readonly WledSettings Settings = new WledSettings();
+            public readonly FakeSender Sent = new FakeSender();
+            public readonly Renderer Renderer;
+            public readonly WledDeviceSettings Device = new WledDeviceSettings();
+            public readonly SegmentSettings Segment;
+
+            public Rig(int leds)
+            {
+                Device.Host = "192.0.2.1";
+                Device.LedCount = leds;
+                Settings.Devices = new System.Collections.Generic.List<WledDeviceSettings>();
+                Settings.Devices.Add(Device);
+                Settings.Normalize();
+                Segment = Device.Segments[0];
+                Renderer = new Renderer(Settings, new object(), Sent);
+            }
+
+            /// <summary>Telemetry of a running game at the given time, with nothing going on.</summary>
+            public Telemetry Game(int tick)
+            {
+                Telemetry t = new Telemetry();
+                t.Tick = tick;
+                t.GameRunning = true;
+                t.GameName = "Game";
+                return t;
+            }
+
+            public Telemetry WithFlags(int tick, params TrackFlag[] flags)
+            {
+                Telemetry t = Game(tick);
+                foreach (TrackFlag flag in flags) t.FlagMask |= 1 << (int)flag;
+                return t;
+            }
+
+            /// <summary>Feeds telemetry and ticks at the same moment.</summary>
+            public void Tick(int now, Telemetry telemetry)
+            {
+                telemetry.Tick = now;
+                Renderer.Telemetry = telemetry;
+                Renderer.Tick(now);
+            }
+
+            public string Last
+            {
+                get { return Picture.Of(Sent.Last, Legend); }
+            }
+        }
+
+        public static void Run()
+        {
+            TakingAndReleasing();
+            MasterSwitchAndTests();
+            GreenTimeLimit();
+            FlagPriority();
+            LayerOrder();
+            SegmentsOnOneStrip();
+            SendingOnlyWhatChanged();
+            Identify();
+            ShortBursts();
+            ImpactLights();
+            AskingForExpensiveData();
+        }
+
+        private static void TakingAndReleasing()
+        {
+            Check.Group("Renderer: taking a strip and handing it back");
+            Rig rig = new Rig(10);
+            rig.Renderer.Tick(T0);
+            Check.That("nothing to show: nothing is sent", rig.Sent.Frames.Count == 0 && rig.Sent.Releases.Count == 0);
+
+            rig.Tick(T0, rig.WithFlags(0, TrackFlag.Yellow));
+            Check.Equal("a yellow flag lights the strip", "yyyyyyyyyy", rig.Last);
+            Check.That("the property reports it", rig.Renderer.ShownFlag == TrackFlag.Yellow);
+
+            rig.Tick(T0 + 350, rig.WithFlags(0, TrackFlag.Yellow));
+            Check.Equal("it flashes: dark one tempo later", "..........", rig.Last);
+            Check.That("the strip is still ours during the dark phase", rig.Sent.Releases.Count == 0);
+
+            rig.Tick(T0 + 400, rig.Game(0));
+            Check.That("the flag clears: the strip is handed back", rig.Sent.Releases.Count == 1 && rig.Renderer.ShownFlag == TrackFlag.None);
+
+            rig.Sent.Clear();
+            rig.Tick(T0 + 1000, rig.WithFlags(0, TrackFlag.Yellow));
+            rig.Renderer.Tick(T0 + 3001);
+            Check.That("telemetry older than two seconds: handed back", rig.Sent.Releases.Count == 1);
+
+            rig.Sent.Clear();
+            rig.Tick(T0 + 4000, rig.WithFlags(0, TrackFlag.Yellow));
+            rig.Settings.Devices.Remove(rig.Device);
+            rig.Renderer.Tick(T0 + 4010);
+            Check.That("a device removed while lit is handed back", rig.Sent.Releases.Count == 1);
+
+            rig = new Rig(10);
+            rig.Tick(T0, rig.WithFlags(0, TrackFlag.Yellow));
+            rig.Renderer.ReleaseAll();
+            Check.That("stopping the plugin hands everything back", rig.Sent.Releases.Count == 1);
+        }
+
+        private static void MasterSwitchAndTests()
+        {
+            Check.Group("Renderer: the master switch and the Test buttons");
+            Rig rig = new Rig(10);
+            rig.Settings.Enabled = false;
+            rig.Tick(T0, rig.WithFlags(0, TrackFlag.Yellow));
+            Check.That("switched off: game flags are not shown", rig.Sent.Frames.Count == 0);
+
+            rig.Renderer.Preview.Start(TestKind.Flag, TrackFlag.Blue, 4000, T0);
+            rig.Renderer.Tick(T0);
+            Check.Equal("a test still works, with the switch off and no fresh telemetry", "bbbbbbbbbb", rig.Last);
+            rig.Renderer.Tick(T0 + 4000);
+            Check.That("the test ends by itself", rig.Sent.Releases.Count == 1);
+
+            rig.Segment.ShowFlags = false;
+            rig.Sent.Clear();
+            rig.Renderer.Preview.Start(TestKind.Flag, TrackFlag.Blue, 4000, T0 + 5000);
+            rig.Renderer.Tick(T0 + 5000);
+            Check.That("a test only appears on segments that show the feature", rig.Sent.Frames.Count == 0);
+            Check.That("which is what FeatureOf tells the settings screen", Preview.FeatureOf(TestKind.Flag) == Feature.Flags
+                && Preview.FeatureOf(TestKind.Tc) == Feature.Assists && Preview.FeatureOf(TestKind.DrsActive) == Feature.Drs);
+        }
+
+        private static void GreenTimeLimit()
+        {
+            Check.Group("Renderer: green is only shown for a while");
+            Rig rig = new Rig(10);
+            rig.Tick(T0, rig.WithFlags(0, TrackFlag.Green));
+            Check.Equal("green appears", "gggggggggg", rig.Last);
+            rig.Tick(T0 + 4999, rig.WithFlags(0, TrackFlag.Green));
+            Check.That("still there just before five seconds", rig.Sent.Releases.Count == 0);
+            rig.Tick(T0 + 5000, rig.WithFlags(0, TrackFlag.Green));
+            Check.That("released at five seconds although the game still reports it", rig.Sent.Releases.Count == 1);
+
+            rig = new Rig(10);
+            rig.Settings.GreenDurationSec = 0;
+            rig.Tick(T0, rig.WithFlags(0, TrackFlag.Green));
+            rig.Tick(T0 + 60000, rig.WithFlags(0, TrackFlag.Green));
+            Check.That("a limit of 0 keeps it for as long as the game reports it", rig.Sent.Releases.Count == 0);
+        }
+
+        private static void FlagPriority()
+        {
+            Check.Group("Renderer: which flag wins");
+            Rig rig = new Rig(10);
+            rig.Tick(T0, rig.WithFlags(0, TrackFlag.Yellow, TrackFlag.Black, TrackFlag.Green));
+            Check.Equal("black beats yellow and green (black is shown as white)", "wwwwwwwwww", rig.Last);
+            Check.That("and is what the property reports", rig.Renderer.ShownFlag == TrackFlag.Black);
+
+            rig = new Rig(10);
+            rig.Settings.Find(TrackFlag.Black).Enabled = false;
+            rig.Tick(T0, rig.WithFlags(0, TrackFlag.Yellow, TrackFlag.Black, TrackFlag.Green));
+            Check.Equal("a flag that is switched off is skipped", "yyyyyyyyyy", rig.Last);
+        }
+
+        /// <summary>A segment with everything ticked, and telemetry with rev lights at 85%.</summary>
+        private static Rig EverythingOnOneSegment(out Telemetry telemetry)
+        {
+            Rig rig = new Rig(20);
+            SegmentSettings s = rig.Segment;
+            s.ShowFlags = s.ShowPitLimiter = s.ShowAssists = s.ShowSpotter = s.ShowDrs = s.ShowFuel = true;
+            s.ShowRevLights = s.ShowTracker = s.ShowDelta = s.ShowGap = s.ShowIdle = true;
+            telemetry = rig.Game(0);
+            telemetry.RevValid = true;
+            telemetry.RevRatio = 0.85;
+            return rig;
+        }
+
+        private static void LayerOrder()
+        {
+            Check.Group("Renderer: layers on one segment (y flag/amber, g rev, a ABS, r spotter, m pit limiter, i idle)");
+            Telemetry t;
+
+            Rig rig = EverythingOnOneSegment(out t);
+            t.RevValid = false;
+            rig.Tick(T0, t);
+            Check.Equal("only the game running: idle", "iiiiiiiiiiiiiiiiiiii", rig.Last);
+
+            rig = EverythingOnOneSegment(out t);
+            rig.Tick(T0, t);
+            Check.Equal("rev lights take the place of idle", "ggggggggggy.........", rig.Last);
+
+            rig = EverythingOnOneSegment(out t);
+            t.Abs = true;
+            rig.Tick(T0, t);
+            Check.Equal("ABS is drawn over the rev bar", "aaaaagggggy.........", rig.Last);
+
+            rig = EverythingOnOneSegment(out t);
+            t.Abs = true;
+            t.FlagMask = 1 << (int)TrackFlag.Yellow;
+            rig.Tick(T0, t);
+            Check.Equal("a flag takes the whole segment and hides ABS", "yyyyyyyyyyyyyyyyyyyy", rig.Last);
+
+            rig = EverythingOnOneSegment(out t);
+            t.FlagMask = 1 << (int)TrackFlag.Yellow;
+            t.SpotterLeft = true;
+            rig.Tick(T0, t);
+            Check.Equal("the spotter is drawn even over a flag", "rrrrrryyyyyyyyyyyyyy", rig.Last);
+
+            rig = EverythingOnOneSegment(out t);
+            t.FlagMask = 1 << (int)TrackFlag.Yellow;
+            t.SpotterLeft = true;
+            t.PitLimiter = true;
+            rig.Tick(T0, t);
+            Check.Equal("the pit limiter beats everything, spotter included", "mmmmmmmmmm..........", rig.Last);
+
+            rig = EverythingOnOneSegment(out t);
+            rig.Segment.ShowRevLights = false;
+            t.DeltaValid = true;
+            t.DeltaSeconds = -1;
+            t.GapsValid = true;
+            t.GapAheadSeconds = 0;
+            rig.Tick(T0, t);
+            Check.Equal("among the bases, the delta bar comes before the gap bars", "..........?ggggggggg", rig.Last);
+        }
+
+        private static void SegmentsOnOneStrip()
+        {
+            Check.Group("Renderer: two segments on one strip");
+            Rig rig = new Rig(20);
+            rig.Segment.Start = 0;
+            rig.Segment.Length = 5;                      // LEDs 0-4: flags
+
+            SegmentSettings revs = new SegmentSettings(); // LEDs 10-14: rev lights, reversed, half brightness
+            revs.Start = 10;
+            revs.Length = 5;
+            revs.Reverse = true;
+            revs.BrightnessPercent = 50;
+            revs.ShowFlags = false;
+            revs.ShowRevLights = true;
+            rig.Device.Segments.Add(revs);
+
+            Telemetry t = rig.WithFlags(0, TrackFlag.Yellow);
+            t.RevValid = true;
+            t.RevRatio = 0.85;
+            rig.Tick(T0, t);
+            Check.Equal("each segment draws in its own range; the gaps stay dark",
+                "yyyyy.......YGG.....", Picture.Of(rig.Sent.Last, "FFB400=y", "7F5A00=Y", "007F00=G"));
+
+            rig = new Rig(20);
+            rig.Segment.Length = 5;
+            rig.Settings.BrightnessPercent = 50;
+            rig.Device.BrightnessPercent = 50;
+            rig.Tick(T0, rig.WithFlags(0, TrackFlag.White));
+            Check.Equal("master and device brightness multiply", "3F3F3F", Picture.Hex(rig.Sent.Last, 0));
+            Check.That("a frame always covers the whole strip", rig.Sent.Last.Length == 20 * 3);
+        }
+
+        private static void SendingOnlyWhatChanged()
+        {
+            Check.Group("Renderer: sending only what changed");
+            Rig rig = new Rig(10);
+            rig.Tick(T0, rig.WithFlags(0, TrackFlag.White)); // white is a solid colour
+            Check.That("the first frame goes out at once", rig.Sent.Frames.Count == 1);
+            rig.Tick(T0 + 100, rig.WithFlags(0, TrackFlag.White));
+            rig.Tick(T0 + 499, rig.WithFlags(0, TrackFlag.White));
+            Check.That("an unchanged picture is not sent again", rig.Sent.Frames.Count == 1);
+            rig.Tick(T0 + 500, rig.WithFlags(0, TrackFlag.White));
+            Check.That("except every half second, to keep WLED in realtime mode", rig.Sent.Frames.Count == 2);
+
+            rig.Settings.Find(TrackFlag.White).Color = "#FF0000";
+            rig.Tick(T0 + 510, rig.WithFlags(0, TrackFlag.White));
+            Check.That("a change within 30 ms of the last frame waits", rig.Sent.Frames.Count == 2);
+            rig.Tick(T0 + 530, rig.WithFlags(0, TrackFlag.White));
+            Check.That("and goes out once 30 ms have passed", rig.Sent.Frames.Count == 3 && rig.Last == "rrrrrrrrrr");
+        }
+
+        private static void Identify()
+        {
+            Check.Group("Renderer: Identify");
+            Rig rig = new Rig(12);
+            rig.Device.Enabled = false;
+            rig.Renderer.Preview.Identify(rig.Device, null, 4000, T0);
+            rig.Renderer.Tick(T0);
+            Check.That("works on a device that is switched off", rig.Sent.Frames.Count == 1 && rig.Last.Contains("w") && rig.Last.Contains("."));
+            rig.Renderer.Tick(T0 + 4000);
+            Check.That("ends by itself and hands the strip back", rig.Sent.Releases.Count == 1);
+
+            rig = new Rig(12);
+            rig.Segment.Length = 6;
+            SegmentSettings second = new SegmentSettings();
+            second.Start = 6;
+            second.ShowFlags = false;
+            rig.Device.Segments.Add(second);
+            rig.Renderer.Preview.Identify(rig.Device, second, 4000, T0);
+            rig.Renderer.Tick(T0);
+            Check.That("on one segment, only that segment lights up", rig.Last.StartsWith("......") && rig.Last.Substring(6).Contains("w"));
+        }
+
+        private static void ShortBursts()
+        {
+            Check.Group("Renderer: a one-frame burst of ABS stays visible");
+            Rig rig = new Rig(20);
+            rig.Segment.ShowAssists = true;
+            Telemetry t = rig.Game(0);
+            t.Abs = true;
+            rig.Tick(T0, t);
+            Check.Equal("ABS lights its area", "aaaaa...............", rig.Last);
+
+            rig.Tick(T0 + 100, rig.Game(0));
+            Check.That("100 ms after it stopped the strip is still held", rig.Sent.Releases.Count == 0);
+            rig.Tick(T0 + SceneBuilder.BurstHoldMs, rig.Game(0));
+            Check.That("after the hold time it is handed back", rig.Sent.Releases.Count == 1);
+        }
+
+        private static void ImpactLights()
+        {
+            Check.Group("Renderer: impact lights (b blue, m pit limiter)");
+            Rig rig = new Rig(10);
+            rig.Segment.ShowImpact = true;
+            rig.Segment.ShowPitLimiter = true;
+            Telemetry t = rig.Game(0);
+            t.GForce = 9.9;
+            rig.Tick(T0, t);
+            Check.That("9.9 G with the limit at 10: nothing", rig.Sent.Frames.Count == 0);
+
+            t = rig.Game(0);
+            t.GForce = 10.0;
+            t.PitLimiter = true;
+            rig.Tick(T0 + 1000, t);
+            Check.Equal("10 G: the first half flashes blue, over the pit limiter too", "bbbbb.....", rig.Last);
+            rig.Tick(T0 + 1350, rig.Game(0));
+            Check.Equal("the hit is over, the lights carry on: the second half", ".....bbbbb", rig.Last);
+            rig.Tick(T0 + 3900, rig.Game(0));
+            Check.That("still ours just before the three seconds are up", rig.Sent.Releases.Count == 0);
+            rig.Tick(T0 + 4000, rig.Game(0));
+            Check.That("handed back three seconds after the hit", rig.Sent.Releases.Count == 1);
+
+            rig = new Rig(10);
+            rig.Segment.ShowImpact = true;
+            rig.Settings.Impact.ThresholdTenths = 40;
+            rig.Settings.Impact.Color = "#FF0000";
+            t = rig.Game(0);
+            t.GForce = 3;
+            rig.Tick(T0, t);
+            Check.That("the limit can be changed: 3 G with the limit at 4 shows nothing", rig.Sent.Frames.Count == 0);
+            t = rig.Game(0);
+            t.GForce = 4;
+            rig.Tick(T0 + 20, t);
+            Check.Equal("and the colour changed", "rrrrr.....", rig.Last);
+
+            rig = new Rig(10);
+            rig.Segment.ShowImpact = true;
+            rig.Settings.Impact.Enabled = false;
+            t = rig.Game(0);
+            t.GForce = 20;
+            rig.Tick(T0, t);
+            Check.That("switched off: nothing, however hard the hit", rig.Sent.Frames.Count == 0);
+            rig.Renderer.Preview.Start(TestKind.Impact, TrackFlag.None, 1000, T0 + 100);
+            rig.Renderer.Tick(T0 + 100);
+            Check.Equal("the Test button still shows it", "bbbbb.....", rig.Last);
+            rig.Renderer.Tick(T0 + 1100);
+            Check.That("and a test ends without the hold time", rig.Sent.Releases.Count == 1);
+
+            rig = new Rig(10);
+            rig.Segment.ShowImpact = true;
+            Telemetry hit = rig.Game(0);
+            hit.Tick = T0;
+            hit.GForce = 12;
+            Telemetry after = rig.Game(0);
+            after.Tick = T0;
+            rig.Renderer.Tick(T0 - 10);
+            rig.Renderer.Telemetry = hit;
+            rig.Renderer.Telemetry = after;
+            rig.Renderer.Tick(T0);
+            Check.Equal("a hit that came and went between two draws is not lost", "bbbbb.....", rig.Last);
+        }
+
+        private static void AskingForExpensiveData()
+        {
+            Check.Group("Renderer: only asks for car positions and gaps when they are shown");
+            Rig rig = new Rig(10);
+            rig.Renderer.Tick(T0);
+            Check.That("not asked for by default", !rig.Renderer.WantsTrack && !rig.Renderer.WantsGaps);
+            rig.Segment.ShowTracker = true;
+            rig.Segment.ShowGap = true;
+            rig.Renderer.Tick(T0 + 20);
+            Check.That("asked for once a segment shows them", rig.Renderer.WantsTrack && rig.Renderer.WantsGaps);
+            rig.Device.Enabled = false;
+            rig.Renderer.Tick(T0 + 40);
+            Check.That("not asked for when the device is switched off", !rig.Renderer.WantsTrack && !rig.Renderer.WantsGaps);
+        }
+    }
+}
