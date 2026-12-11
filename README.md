@@ -455,7 +455,20 @@ last display before idle, so it suits a segment that shows nothing else.
 For [matrix segments](#matrix-segments) with **Gear** ticked. The gear is drawn as large as the panel allows: a
 digit, R or N. Along the top runs a bar of rev lights, in the colours and with the start and shift points of the
 [rev lights](#rev-lights) section; at the shift point the bar flashes and the gear takes its shift colour, blue by
-default. The bar can be switched off. A panel needs at least 3 columns and 5 rows below the bar to show a gear.
+default. The bar can be switched off.
+
+The smallest panels that work, as columns x rows:
+
+| What it shows | Smallest size | LEDs |
+|---------------|---------------|------|
+| Gear only, with the bar switched off | 3 x 5 | 15 |
+| Gear and rev bar | 3 x 6 | 18 |
+| The larger digit, gear only | 5 x 7 | 35 |
+| The larger digit and rev bar | 5 x 8 | 40 |
+
+A smaller panel shows no gear, only the bar. At 3 columns the bar has just three steps, so there the gear changing
+colour is the real shift light. The digit doubles in size from 10 columns and 14 rows below the bar, and the bar
+takes one row for every 8 rows of the panel.
 
 ### Tyres and damage
 
