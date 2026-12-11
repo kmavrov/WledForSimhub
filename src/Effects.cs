@@ -49,13 +49,7 @@ namespace WledForSimHub
                     int period = intervalMs * 2;
                     double x = (elapsedMs % period) / (double)period;
                     double w = 0.5 + 0.5 * Math.Cos(2 * Math.PI * x);
-                    byte[] mixed =
-                    {
-                        (byte)Math.Round(b[0] + (a[0] - b[0]) * w),
-                        (byte)Math.Round(b[1] + (a[1] - b[1]) * w),
-                        (byte)Math.Round(b[2] + (a[2] - b[2]) * w)
-                    };
-                    Fill(frame, 0, count, mixed);
+                    Fill(frame, 0, count, Mix(b, a, w));
                     break;
                 }
 
@@ -122,14 +116,67 @@ namespace WledForSimHub
         {
             Array.Clear(frame, 0, count * 3);
             if (total <= 0) return;
-            for (int light = 0; light < Math.Min(lit, total); light++)
+            for (int light = 0; light < Math.Min(lit, total); light++) FillBlock(light, total, color, count, frame);
+        }
+
+        /// <summary>
+        /// Sector colours: one block per sector, lit in the colour of how that sector went.
+        /// </summary>
+        public static void RenderSectors(SectorSettings sectors, SectorResult[] results, int count, byte[] frame)
+        {
+            Array.Clear(frame, 0, count * 3);
+            for (int sector = 0; sector < results.Length; sector++)
             {
-                int from = light * count / total;
-                int to = (light + 1) * count / total;
-                // Leave the last LED of a block dark as a gap, except on the last block.
-                if (to - from >= 3 && light < total - 1) to--;
-                Fill(frame, from, to - from, color);
+                string color = results[sector] == SectorResult.Best ? sectors.BestColor
+                    : results[sector] == SectorResult.Faster ? sectors.FasterColor
+                    : results[sector] == SectorResult.Slower ? sectors.SlowerColor : null;
+                if (color != null) FillBlock(sector, results.Length, Parse(color), count, frame);
             }
+        }
+
+        /// <summary>
+        /// Lights one of <paramref name="total"/> equal blocks of the segment. Blocks are
+        /// separated by a dark LED when there is room for one.
+        /// </summary>
+        private static void FillBlock(int index, int total, byte[] color, int count, byte[] frame)
+        {
+            int from = index * count / total;
+            int to = (index + 1) * count / total;
+            // Leave the last LED of a block dark as a gap, except on the last block.
+            if (to - from >= 3 && index < total - 1) to--;
+            Fill(frame, from, to - from, color);
+        }
+
+        /// <summary>
+        /// Pedal bars: throttle grows from the middle towards the end of the segment,
+        /// brake from the middle towards the start.
+        /// </summary>
+        /// <param name="throttle">0 to 1.</param>
+        /// <param name="brake">0 to 1.</param>
+        public static void RenderPedals(PedalSettings pedals, double throttle, double brake, int count, byte[] frame)
+        {
+            BarsFromMiddle(throttle, Parse(pedals.ThrottleColor), brake, Parse(pedals.BrakeColor), Parse(pedals.CenterColor), count, frame);
+        }
+
+        /// <summary>
+        /// G-force ball: a dot in the middle of the segment that moves towards one end
+        /// as the sideways G-force grows, reaching it at the full-scale value.
+        /// </summary>
+        public static void RenderBall(BallSettings ball, double lateralG, int count, byte[] frame)
+        {
+            Array.Clear(frame, 0, count * 3);
+            int size = Numbers.Clamp(ball.SizeLeds, 1, count);
+            double full = Math.Max(0.1, ball.FullScaleTenths / 10.0);
+            double offset = Numbers.Clamp(lateralG / full, -1, 1);
+            int start = (int)Math.Round((count - size) / 2.0 * (1 + offset));
+            Fill(frame, Numbers.Clamp(start, 0, count - size), size, Parse(ball.Color));
+        }
+
+        /// <summary>Speed glow: the whole segment in a colour between slow and fast.</summary>
+        public static void RenderSpeed(SpeedSettings speed, double speedKmh, int count, byte[] frame)
+        {
+            double fraction = Numbers.Clamp01(speedKmh / Math.Max(1, speed.TopSpeedKmh));
+            Fill(frame, 0, count, Mix(Parse(speed.SlowColor), Parse(speed.FastColor), fraction));
         }
 
         private const int ShiftFlashMs = 90;
@@ -269,24 +316,10 @@ namespace WledForSimHub
         /// <param name="deltaSeconds">Negative = faster than the reference lap.</param>
         public static void RenderDelta(DeltaSettings delta, double deltaSeconds, int count, byte[] frame)
         {
-            Array.Clear(frame, 0, count * 3);
-            int centre = count / 2;
             double full = Math.Max(0.1, delta.FullScaleTenths / 10.0);
-            double fraction = Math.Min(1, Math.Abs(deltaSeconds) / full);
-            if (deltaSeconds < 0)
-            {
-                int room = count - 1 - centre;
-                int lit = (int)Math.Round(fraction * room);
-                byte[] gain = Parse(delta.GainColor);
-                for (int k = 1; k <= lit; k++) Put(frame, centre + k, gain);
-            }
-            else if (deltaSeconds > 0)
-            {
-                int lit = (int)Math.Round(fraction * centre);
-                byte[] loss = Parse(delta.LossColor);
-                for (int k = 1; k <= lit; k++) Put(frame, centre - k, loss);
-            }
-            Put(frame, centre, Parse(delta.CenterColor));
+            double fraction = Math.Abs(deltaSeconds) / full;
+            BarsFromMiddle(deltaSeconds < 0 ? fraction : 0, Parse(delta.GainColor),
+                deltaSeconds > 0 ? fraction : 0, Parse(delta.LossColor), Parse(delta.CenterColor), count, frame);
         }
 
         /// <summary>
@@ -299,26 +332,32 @@ namespace WledForSimHub
         /// <param name="behindSeconds">Gap to the car behind, negative or NaN when there is none.</param>
         public static void RenderGap(GapSettings gap, double aheadSeconds, double behindSeconds, int count, byte[] frame)
         {
-            Array.Clear(frame, 0, count * 3);
-            int centre = count / 2;
             double full = Math.Max(0.1, gap.FullScaleTenths / 10.0);
-
-            int aheadLit = GapLeds(aheadSeconds, full, count - 1 - centre);
-            byte[] ahead = Parse(gap.AheadColor);
-            for (int k = 1; k <= aheadLit; k++) Put(frame, centre + k, ahead);
-
-            int behindLit = GapLeds(behindSeconds, full, centre);
-            byte[] behind = Parse(gap.BehindColor);
-            for (int k = 1; k <= behindLit; k++) Put(frame, centre - k, behind);
-
-            Put(frame, centre, Parse(gap.CenterColor));
+            BarsFromMiddle(Closeness(aheadSeconds, full), Parse(gap.AheadColor),
+                Closeness(behindSeconds, full), Parse(gap.BehindColor), Parse(gap.CenterColor), count, frame);
         }
 
-        private static int GapLeds(double seconds, double full, int room)
+        /// <summary>How close a car is: 0 at the full-scale gap or when there is no car, 1 at no gap.</summary>
+        private static double Closeness(double seconds, double full)
         {
             if (!Numbers.IsFinite(seconds) || seconds < 0) return 0;
-            double closeness = Numbers.Clamp01(1 - seconds / full);
-            return (int)Math.Round(closeness * room);
+            return Numbers.Clamp01(1 - seconds / full);
+        }
+
+        /// <summary>
+        /// Two bars growing from a marker in the middle of the segment, one towards its
+        /// end and one towards its start. Each fraction is 0 (empty) to 1 (its whole half).
+        /// </summary>
+        private static void BarsFromMiddle(double towardsEnd, byte[] endColor, double towardsStart, byte[] startColor,
+            byte[] centreColor, int count, byte[] frame)
+        {
+            Array.Clear(frame, 0, count * 3);
+            int centre = count / 2;
+            int endLit = (int)Math.Round(Numbers.Clamp01(towardsEnd) * (count - 1 - centre));
+            for (int k = 1; k <= endLit; k++) Put(frame, centre + k, endColor);
+            int startLit = (int)Math.Round(Numbers.Clamp01(towardsStart) * centre);
+            for (int k = 1; k <= startLit; k++) Put(frame, centre - k, startColor);
+            Put(frame, centre, centreColor);
         }
 
         // ------------------------------------------------------------------ Overlays: an effect over part of a picture that is already drawn
@@ -399,6 +438,17 @@ namespace WledForSimHub
                 c[0] = c[1] = c[2] = 255;
             }
             return c;
+        }
+
+        /// <summary>A colour between two: <paramref name="from"/> at 0, <paramref name="to"/> at 1.</summary>
+        private static byte[] Mix(byte[] from, byte[] to, double fraction)
+        {
+            return new[]
+            {
+                (byte)Math.Round(from[0] + (to[0] - from[0]) * fraction),
+                (byte)Math.Round(from[1] + (to[1] - from[1]) * fraction),
+                (byte)Math.Round(from[2] + (to[2] - from[2]) * fraction)
+            };
         }
 
         private static void Fill(byte[] frame, int start, int count, byte[] color)

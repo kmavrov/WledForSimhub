@@ -86,6 +86,10 @@ namespace WledForSimHub.Tests
             Check.That("every feature has its settings", s.PitLimiter != null && s.Idle != null && s.RevLights != null
                 && s.Tracker != null && s.Delta != null && s.Gap != null && s.Abs != null && s.Tc != null && s.Fuel != null
                 && s.SpotterLeft != null && s.SpotterRight != null && s.DrsAvailable != null && s.DrsActive != null && s.PushToPass != null);
+            Check.That("the newer displays and looks all exist", s.Sectors != null && s.Pedals != null && s.GBall != null && s.Speed != null
+                && s.LapSessionBest != null && s.LapAllTimeBest != null && s.WheelLock != null && s.WheelSpin != null);
+            Check.That("lap result: green for a session best, purple for an all-time best, for three seconds",
+                s.LapSessionBest.Color == "#00FF00" && s.LapAllTimeBest.Color == "#B000FF" && s.LapFlashSeconds == 3);
             Check.That("start lights: red lights, green go for two seconds", s.StartLights != null && s.StartLights.Enabled
                 && s.StartLights.Color == "#FF0000" && s.StartLights.GoColor == "#00FF00" && s.StartLights.GoSeconds == 2);
             Check.That("impact lights: a blue strobe at 10 G, held for three seconds", s.Impact != null && s.Impact.Effect == FlagEffect.Strobe

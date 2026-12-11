@@ -106,6 +106,49 @@ namespace WledForSimHub
         public int GoSeconds = 2;
     }
 
+    /// <summary>Sector colours: one block per sector, coloured by how the sector went.</summary>
+    public class SectorSettings
+    {
+        /// <summary>Your best time in that sector.</summary>
+        public string BestColor = "#B000FF";
+        /// <summary>Faster than the same sector of your best lap.</summary>
+        public string FasterColor = "#00FF00";
+        /// <summary>Slower than the same sector of your best lap.</summary>
+        public string SlowerColor = "#FFB400";
+        /// <summary>At the start of a lap, keep showing the lap just finished for this long.</summary>
+        public int HoldSeconds = 5;
+    }
+
+    /// <summary>Pedal bars: throttle and brake as two bars growing from the middle of the segment.</summary>
+    public class PedalSettings
+    {
+        /// <summary>Throttle. Grows from the middle towards the end of the segment.</summary>
+        public string ThrottleColor = "#00FF00";
+        /// <summary>Brake. Grows from the middle towards the start of the segment.</summary>
+        public string BrakeColor = "#FF0000";
+        public string CenterColor = "#202020";
+    }
+
+    /// <summary>G-force ball: a dot that moves along the segment with the sideways G-force.</summary>
+    public class BallSettings
+    {
+        public string Color = "#FFFFFF";
+        /// <summary>Number of LEDs the dot is wide.</summary>
+        public int SizeLeds = 3;
+        /// <summary>The dot reaches the end of the segment at this many tenths of a G.</summary>
+        public int FullScaleTenths = 30;
+    }
+
+    /// <summary>Speed glow: the whole segment in a colour between two, by speed.</summary>
+    public class SpeedSettings
+    {
+        /// <summary>Colour when standing still.</summary>
+        public string SlowColor = "#0000FF";
+        /// <summary>Colour at the top speed and above.</summary>
+        public string FastColor = "#FF0000";
+        public int TopSpeedKmh = 300;
+    }
+
     public class RevLightSettings
     {
         /// <summary>RPM, as a percentage of the redline, where the first LED lights.</summary>

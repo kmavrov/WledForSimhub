@@ -81,10 +81,13 @@ They share:
 1. The impact lights take the whole segment.
 2. Otherwise the pit limiter takes the whole segment.
 3. Otherwise the race start lights take the whole segment.
-4. Otherwise a flag takes the whole segment.
-5. Otherwise one base is drawn, the first that applies: rev lights, car tracker, delta bar, gap bars, idle.
-6. Overlays are drawn on the base, each over its own area: fuel, DRS / push-to-pass, ABS / TC.
-7. The spotter is drawn last, over the flag, the base and the overlays.
+4. Otherwise the lap result flash takes the whole segment.
+5. Otherwise a flag takes the whole segment.
+6. Otherwise one base is drawn, the first that applies: rev lights, car tracker, delta bar, gap bars, sector
+   colours, pedal bars, G-force ball, speed glow, idle.
+7. Overlays are drawn on the base, each over its own area: fuel, DRS / push-to-pass, wheel lock / wheelspin,
+   ABS / TC.
+8. The spotter is drawn last, over the flag, the base and the overlays.
 
 A segment only takes part in a layer if it has that feature ticked under Shows (`SegmentSettings.ShowFlags` and
 so on). If nothing applies, the segment draws nothing; if that is true of every segment of a strip, the strip is
@@ -122,7 +125,7 @@ Say the game reports something new and a segment should be able to show it. In o
    that gives it the right priority.
 7. **Show it in the settings screen.** A `Build...` method in `SettingsControl.Features.cs`, built from the
    shared blocks in `SettingsControl.cs` (`Row`, `StateRow`, `NumberRow`, `ColorEditor`, `Toggle`,
-   `TestButton`, `Note`); a line in the constructor; and an entry in `ShowsChoices`.
+   `ColorField`, `TestButton`, `Note`); a line in the constructor; and an entry in `ShowsChoices`.
 8. **Test it** (`tests/`), then update the README, the changelog and the version, as described in the README's
    Development section.
 

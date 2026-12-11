@@ -35,6 +35,42 @@ namespace WledForSimHub
 
         // Everything below is only reported while the game is not paused.
 
+        /// <summary>The game is running and not paused: the values below are live.</summary>
+        public bool Driving;
+
+        /// <summary>Pedals, 0 (released) to 1 (fully pressed).</summary>
+        public double Throttle;
+        public double Brake;
+        public double SpeedKmh;
+
+        /// <summary>A wheel is turning clearly slower than the others while braking.</summary>
+        public bool WheelLock;
+        /// <summary>A wheel is turning clearly faster than the others under power.</summary>
+        public bool WheelSpin;
+
+        /// <summary>False when the game does not report sideways acceleration.</summary>
+        public bool LateralValid;
+        /// <summary>Sideways G-force. Which sign is left depends on the game.</summary>
+        public double LateralG;
+
+        /// <summary>Laps finished so far in this session.</summary>
+        public int CompletedLaps;
+        /// <summary>Lap times in seconds, 0 when there is none yet.</summary>
+        public double LastLapSeconds;
+        public double BestLapSeconds;
+        public double AllTimeBestSeconds;
+        /// <summary>Time into the current lap.</summary>
+        public double CurrentLapSeconds;
+
+        /// <summary>Sector times in seconds, one entry per sector, NaN where there is none. Null when the game is paused.</summary>
+        public double[] Sectors;
+        /// <summary>The sectors of the lap just finished.</summary>
+        public double[] LastLapSectors;
+        /// <summary>Your best time in each sector.</summary>
+        public double[] SectorBests;
+        /// <summary>The sectors of your best lap.</summary>
+        public double[] BestLapSectors;
+
         public bool PitLimiter;
         public bool Abs;
         public bool Tc;
@@ -89,6 +125,29 @@ namespace WledForSimHub
         {
             return (FlagMask & (1 << (int)flag)) != 0;
         }
+    }
+
+    /// <summary>How a sector went, for the sector colours.</summary>
+    public enum SectorResult
+    {
+        /// <summary>Not driven yet, or the game does not say.</summary>
+        None = 0,
+        /// <summary>Slower than the same sector of your best lap.</summary>
+        Slower = 1,
+        /// <summary>Faster than the same sector of your best lap.</summary>
+        Faster = 2,
+        /// <summary>Your best time in that sector.</summary>
+        Best = 3
+    }
+
+    /// <summary>How a finished lap compares, for the lap result flash.</summary>
+    public enum LapResult
+    {
+        None = 0,
+        /// <summary>Your best lap of this session.</summary>
+        SessionBest = 1,
+        /// <summary>Your best lap ever with this car on this track.</summary>
+        AllTimeBest = 2
     }
 
     /// <summary>The race start, as far as the start lights are concerned.</summary>

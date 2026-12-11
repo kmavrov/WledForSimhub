@@ -33,6 +33,7 @@ namespace WledForSimHub
             // flash or ABS burst for the whole pause would be wrong, so stop here.
             if (data.GamePaused) return t;
 
+            t.Driving = true;
             t.PitLimiter = d.PitLimiterOn != 0;
             t.Abs = d.ABSActive != 0;
             t.Tc = d.TCActive != 0;
@@ -46,6 +47,12 @@ namespace WledForSimHub
             t.SpotterRightDistance = Numbers.FiniteOr(d.SpotterCarRightDistance, 0);
 
             t.GForce = ReadGForce(d);
+            t.Throttle = PedalFraction(d.Throttle);
+            t.Brake = PedalFraction(d.Brake);
+            t.SpeedKmh = Math.Max(0, Numbers.FiniteOr(d.SpeedKmh, 0));
+            ReadWheelSlip(d, settings.WheelSlipPercent, t);
+            ReadLateralG(d, t);
+            ReadLaps(d, t);
             ReadStartLights(d, t);
 
             ReadRevs(d, t);
@@ -75,6 +82,80 @@ namespace WledForSimHub
             // Zero or missing means the game gives no estimate yet, not an empty tank.
             double? remaining = d.EstimatedFuelRemaingLaps;
             return remaining.HasValue && remaining.Value > 0 && remaining.Value <= warningLaps;
+        }
+
+        /// <summary>A pedal pressed less than this is not "braking" or "on the power".</summary>
+        private const double PedalInUse = 0.1;
+        /// <summary>Below this speed wheel speeds are too noisy to compare.</summary>
+        private const double MinSlipSpeedKmh = 10;
+
+        /// <summary>SimHub gives pedals as 0 to 100; some games give 0 to 1.</summary>
+        private static double PedalFraction(double value)
+        {
+            if (!Numbers.IsFinite(value)) return 0;
+            return Numbers.Clamp01(value > 1.5 ? value / 100 : value);
+        }
+
+        /// <summary>
+        /// Locked and spinning wheels, by comparing the wheels with each other, which
+        /// works whatever unit the game reports wheel speeds in. Under braking the
+        /// fastest wheel is the one still rolling, so a wheel well below it is locked.
+        /// Under power the slowest wheel is the one with grip, so a wheel well above it
+        /// is spinning.
+        /// </summary>
+        private static void ReadWheelSlip(StatusDataBase d, int slipPercent, Telemetry t)
+        {
+            double[] wheels = d.FeedbackData != null ? d.FeedbackData.WheelSpeed : null;
+            if (wheels == null || wheels.Length < 2 || t.SpeedKmh < MinSlipSpeedKmh) return;
+
+            double slowest = double.MaxValue, fastest = 0;
+            foreach (double wheel in wheels)
+            {
+                if (!Numbers.IsFinite(wheel)) return;
+                double speed = Math.Abs(wheel);
+                slowest = Math.Min(slowest, speed);
+                fastest = Math.Max(fastest, speed);
+            }
+            if (fastest <= 0) return;
+
+            double slip = slipPercent / 100.0;
+            t.WheelLock = t.Brake > PedalInUse && slowest < fastest * (1 - slip);
+            t.WheelSpin = t.Throttle > PedalInUse && t.Brake <= PedalInUse && fastest > slowest * (1 + slip);
+        }
+
+        private static void ReadLateralG(StatusDataBase d, Telemetry t)
+        {
+            double? sway = d.AccelerationSway;
+            if (!Numbers.IsFinite(sway)) return;
+            t.LateralValid = true;
+            t.LateralG = sway.Value / MetresPerSecondSquaredPerG;
+        }
+
+        private static void ReadLaps(StatusDataBase d, Telemetry t)
+        {
+            t.CompletedLaps = d.CompletedLaps;
+            t.LastLapSeconds = Seconds(d.LastLapTime);
+            t.BestLapSeconds = Seconds(d.BestLapTime);
+            t.AllTimeBestSeconds = Seconds(d.AllTimeBest);
+            t.CurrentLapSeconds = Seconds(d.CurrentLapTime);
+
+            // The third sector of the current lap only exists once the lap is over.
+            t.Sectors = new[] { SectorSeconds(d.Sector1Time), SectorSeconds(d.Sector2Time), double.NaN };
+            t.LastLapSectors = new[] { SectorSeconds(d.Sector1LastLapTime), SectorSeconds(d.Sector2LastLapTime), SectorSeconds(d.Sector3LastLapTime) };
+            t.SectorBests = new[] { SectorSeconds(d.Sector1BestTime), SectorSeconds(d.Sector2BestTime), SectorSeconds(d.Sector3BestTime) };
+            t.BestLapSectors = new[] { SectorSeconds(d.Sector1BestLapTime), SectorSeconds(d.Sector2BestLapTime), SectorSeconds(d.Sector3BestLapTime) };
+        }
+
+        /// <summary>A time in seconds, 0 when there is none.</summary>
+        private static double Seconds(TimeSpan time)
+        {
+            return Math.Max(0, time.TotalSeconds);
+        }
+
+        /// <summary>A sector time in seconds, NaN when there is none.</summary>
+        private static double SectorSeconds(TimeSpan? time)
+        {
+            return time.HasValue && time.Value.TotalSeconds > 0 ? time.Value.TotalSeconds : double.NaN;
         }
 
         /// <summary>More than this is not a start gantry; it guards against a nonsense count.</summary>

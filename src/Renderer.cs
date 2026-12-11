@@ -209,11 +209,14 @@ namespace WledForSimHub
         ///   1. impact lights        take the whole segment
         ///   2. pit limiter          takes the whole segment
         ///   3. start lights         take the whole segment
-        ///   4. flag                 takes the whole segment
-        ///   5. one base             the first that applies of: rev lights, car tracker,
-        ///                           delta bar, gap bars, idle
-        ///   6. overlays on the base fuel, DRS / push-to-pass, ABS / TC (hidden by a flag)
-        ///   7. spotter              over the flag, base and overlays
+        ///   4. lap result flash     takes the whole segment
+        ///   5. flag                 takes the whole segment
+        ///   6. one base             the first that applies of: rev lights, car tracker,
+        ///                           delta bar, gap bars, sector colours, pedal bars,
+        ///                           G-force ball, speed glow, idle
+        ///   7. overlays on the base fuel, DRS / push-to-pass, wheel lock / spin, ABS / TC
+        ///                           (hidden by a flag)
+        ///   8. spotter              over the flag, base and overlays
         /// </summary>
         private byte[] DrawSegment(SegmentSettings segment, int length, Scene scene)
         {
@@ -238,6 +241,13 @@ namespace WledForSimHub
                 return picture;
             }
 
+            if (scene.LapResult != LapResult.None && segment.ShowLapResult)
+            {
+                FlagSettings look = scene.LapResult == LapResult.AllTimeBest ? _settings.LapAllTimeBest : _settings.LapSessionBest;
+                DrawLook(look, scene.LapResultElapsedMs, scene.TempoMs, length, picture);
+                return picture;
+            }
+
             bool flagShown = scene.Flag != TrackFlag.None && segment.ShowFlags;
             bool drewSomething;
             if (flagShown)
@@ -255,7 +265,7 @@ namespace WledForSimHub
             return drewSomething ? picture : null;
         }
 
-        /// <summary>Step 5: the first base that this segment shows and that has something to say.</summary>
+        /// <summary>Step 6: the first base that this segment shows and that has something to say.</summary>
         private bool DrawBase(SegmentSettings segment, int length, Scene scene, byte[] picture)
         {
             if (scene.Rev && segment.ShowRevLights)
@@ -278,6 +288,26 @@ namespace WledForSimHub
                 Effects.RenderGap(_settings.Gap, scene.GapAheadSeconds, scene.GapBehindSeconds, length, picture);
                 return true;
             }
+            if (scene.Sectors != null && segment.ShowSectors)
+            {
+                Effects.RenderSectors(_settings.Sectors, scene.Sectors, length, picture);
+                return true;
+            }
+            if (scene.Pedals && segment.ShowPedals)
+            {
+                Effects.RenderPedals(_settings.Pedals, scene.Throttle, scene.Brake, length, picture);
+                return true;
+            }
+            if (scene.Ball && segment.ShowGBall)
+            {
+                Effects.RenderBall(_settings.GBall, scene.LateralG, length, picture);
+                return true;
+            }
+            if (scene.Speed && segment.ShowSpeed)
+            {
+                Effects.RenderSpeed(_settings.Speed, scene.SpeedKmh, length, picture);
+                return true;
+            }
             if (scene.Idle && segment.ShowIdle)
             {
                 DrawLook(_settings.Idle, scene.ClockMs, scene.TempoMs, length, picture);
@@ -286,7 +316,7 @@ namespace WledForSimHub
             return false;
         }
 
-        /// <summary>Step 6: the area overlays, later ones drawn over earlier ones.</summary>
+        /// <summary>Step 7: the area overlays, later ones drawn over earlier ones.</summary>
         private bool DrawOverlays(SegmentSettings segment, int length, Scene scene, byte[] picture)
         {
             bool drew = false;
@@ -306,6 +336,11 @@ namespace WledForSimHub
                 drew |= DrawOverlay(scene.DrsOpen || scene.DrsAvailable, drs, size, scene.ClockMs, scene.TempoMs, length, picture);
                 drew |= DrawOverlay(scene.PushToPass, _settings.PushToPass, size, scene.ClockMs, scene.TempoMs, length, picture);
             }
+            if (segment.ShowWheelSlip)
+            {
+                drew |= DrawOverlay(scene.WheelSpin, _settings.WheelSpin, size, scene.WheelSpinElapsedMs, scene.AssistTempoMs, length, picture);
+                drew |= DrawOverlay(scene.WheelLock, _settings.WheelLock, size, scene.WheelLockElapsedMs, scene.AssistTempoMs, length, picture);
+            }
             if (segment.ShowAssists)
             {
                 drew |= DrawOverlay(scene.Tc, _settings.Tc, size, scene.TcElapsedMs, scene.AssistTempoMs, length, picture);
@@ -314,7 +349,7 @@ namespace WledForSimHub
             return drew;
         }
 
-        /// <summary>Step 7: a car alongside, drawn even over a flag.</summary>
+        /// <summary>Step 8: a car alongside, drawn even over a flag.</summary>
         private bool DrawSpotter(SegmentSettings segment, int length, Scene scene, byte[] picture)
         {
             if (!segment.ShowSpotter) return false;

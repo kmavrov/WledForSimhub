@@ -17,6 +17,20 @@ or downloads.
   divided into one block per light and the blocks come on as the lights do; when the lights go out the whole
   segment shows a "go" colour for two seconds. The two colours and the time are settings. During the start
   it takes over from flags, rev lights and the rest of the segment.
+- Lap result flash: a flash as you cross the line when the lap was your best of the session (green) or your
+  best ever with this car on this track (purple).
+- Sector colours: three blocks that light up as each sector is completed, purple for your best time in that
+  sector, green when faster than the same sector of your best lap, amber when slower.
+- Pedal bars: throttle and brake as two bars growing from the middle of a segment.
+- Wheel lock and wheelspin: a flash over part of the segment when a wheel locks under braking or spins under
+  power, with the difference that counts as a setting.
+- G-force ball: a dot that moves along the segment with the sideways G-force.
+- Speed glow: the whole segment in a colour between two, by speed.
+
+### Changed
+- The code no longer repeats itself where it did: clamping and number checks, the rows and buttons of the
+  settings screen, the overlays, and the bars that grow from the middle (delta, gap and pedal bars) each
+  have one shared building block. Nothing a user sees has changed because of it.
 
 ## [0.12.1] - 2026-12-10
 

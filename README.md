@@ -40,6 +40,12 @@ for what each version added.
 | [Car tracker](#car-tracker) | The strip as a map of the lap with a dot per car | Opponent positions |
 | [Delta to best lap](#delta-to-best-lap) | A bar from the middle: green while gaining, red while losing | Lap delta |
 | [Gap bars](#gap-to-the-cars-ahead-and-behind) | How close the cars one place ahead and behind are | Opponent gaps |
+| [Lap result flash](#lap-result-flash) | A flash at the line for a session best or an all-time best lap | Lap times |
+| [Sector colours](#sector-colours) | Three blocks that show how each sector went | Sector times |
+| [Pedal bars](#pedal-bars) | Throttle and brake as two bars | Pedals |
+| [Wheel lock / wheelspin](#wheel-lock--wheelspin) | A flash when a wheel locks under braking or spins under power | Wheel speeds |
+| [G-force ball](#g-force-ball) | A dot that moves with the sideways G-force | Accelerations |
+| [Speed glow](#speed-glow) | The segment changes colour with speed | Speed |
 | [Idle](#idle) | A resting look while the game runs and nothing else is showing | Nothing |
 
 Around those:
@@ -128,17 +134,19 @@ When several things apply to one segment at the same moment, they are layered in
 1. The **impact lights** take the whole segment.
 2. Otherwise the **pit limiter** takes the whole segment.
 3. Otherwise the **race start lights** take the whole segment.
-4. Otherwise a **flag** takes the whole segment.
-5. Otherwise one **base** is drawn, the first of these that applies: rev lights, car tracker, delta bar, gap
-   bars, idle.
-6. On top of the base, each over its own area: fuel warning, DRS / push-to-pass, ABS / TC.
-7. The **spotter** is drawn last, over flags, the base and its overlays, but not over the impact lights or
+4. Otherwise the **lap result flash** takes the whole segment.
+5. Otherwise a **flag** takes the whole segment.
+6. Otherwise one **base** is drawn, the first of these that applies: rev lights, car tracker, delta bar, gap
+   bars, sector colours, pedal bars, G-force ball, speed glow, idle.
+7. On top of the base, each over its own area: fuel warning, DRS / push-to-pass, wheel lock / wheelspin,
+   ABS / TC.
+8. The **spotter** is drawn last, over flags, the base and its overlays, but not over the impact lights or
    the pit limiter.
 
 The bases each want a whole segment, so give them separate segments. A typical layout is one strip with rev
 lights in the middle and flags on a short segment at each end.
 
-Features in step 6 and 7 cover an **area** of the segment:
+Features in step 7 and 8 cover an **area** of the segment:
 
 | Area | Covers |
 |----|----|
@@ -232,6 +240,19 @@ carries on for a few seconds afterwards.
 - For games that do not report accelerations, SimHub's own figure is used, which it works out from the change
   in speed. A jump back to the pits can look like a hit to that figure.
 - The lights take over the segment from everything else, the pit limiter included.
+
+### Lap result flash
+
+Flashes the segment as you cross the line when the lap was a best, and shows nothing for any other lap.
+
+| Look | Default | When |
+|----|----|----|
+| Session best | Green flash | Your best lap of this session |
+| All-time best | Purple flash | Your best lap ever with this car on this track; wins when both are true |
+
+- It is shown for 3 seconds by default, and for that time takes over from flags and what is below them.
+- Each look has its own colours, effect and on/off switch.
+- The first timed lap of a session is always a session best.
 
 ### Rev lights
 
@@ -329,6 +350,48 @@ A simpler alternative to the car tracker. You are the LED in the middle of the s
   drops below three seconds and fills its half as you reach its bumper.
 - The bar towards the start (red) is the car one place behind, growing as it catches you.
 - "Ahead" and "behind" are places in the standings. The three-second scale and the colours are adjustable.
+
+### Sector colours
+
+The segment is divided into three blocks, one per sector. A block lights up when its sector is completed:
+
+| Colour | Default | Meaning |
+|----|----|----|
+| Your best | Purple | Your best time in that sector |
+| Faster | Green | Faster than the same sector of your best lap |
+| Slower | Amber | Slower than the same sector of your best lap |
+
+- For the first 5 seconds of a lap, the lap just finished stays on show, so the last sector can be seen.
+- Until a sector is completed in a lap, there is nothing to show and the segment falls through to what comes
+  next.
+
+### Pedal bars
+
+Throttle and brake as two bars from a marker in the middle of the segment: throttle in green towards the end,
+brake in red towards the start. Tick Reverse on the segment to swap the sides.
+
+### Wheel lock / wheelspin
+
+A flash over an area of the segment, like ABS / TC and with the same tempo and area size. By default a locked
+wheel is pink at the start of the segment and wheelspin is yellow at the end.
+
+- **Lock:** while you brake, a wheel is turning clearly slower than the fastest one.
+- **Wheelspin:** under power, a wheel is turning clearly faster than the slowest one.
+- "Clearly" is 15% by default. Raise it if tight corners set it off.
+- The wheels are compared with each other, so it does not matter what unit a game reports them in. A
+  four-wheel-drive car spinning all its wheels equally is not seen.
+- They are drawn on top of the base, and hidden by a flag or the pit limiter.
+
+### G-force ball
+
+A dot that rests in the middle of the segment and moves towards one end as the sideways G-force grows. It is 3
+LEDs wide and reaches the end at 3 G by default. Which way is left depends on the game: tick Reverse on the
+segment if it moves the wrong way.
+
+### Speed glow
+
+The whole segment in a colour between two, by speed: blue standing still, red at 300 km/h by default. It is the
+last display before idle, so it suits a segment that shows nothing else.
 
 ### Idle
 

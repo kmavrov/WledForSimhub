@@ -102,6 +102,33 @@ namespace WledForSimHub.Tests
             Set(frame, "AccelerationHeave", (double?)(50 * 9.80665));
             t = TelemetryReader.Read(ref data, settings, false, false);
             Check.That("G-force from the game: braking and cornering together, the vertical part left out", Math.Abs(t.GForce - 5) < 1e-6);
+            Check.That("sideways G-force for the ball", t.LateralValid && Math.Abs(t.LateralG - 3) < 1e-6);
+
+            Set(frame, "Throttle", 80.0);
+            Set(frame, "Brake", 0.0);
+            Set(frame, "SpeedKmh", 120.0);
+            object feedback = FormatterServices.GetUninitializedObject(typeof(StatusDataBase).GetProperty("FeedbackData").PropertyType);
+            Set(feedback, "WheelSpeed", new[] { 30.0, 30.0, 40.0, 40.0 });
+            Set(frame, "FeedbackData", feedback);
+            t = TelemetryReader.Read(ref data, settings, false, false);
+            Check.That("pedals as fractions, and the speed", t.Driving && Near(t.Throttle, 0.8) && t.Brake == 0 && t.SpeedKmh == 120);
+            Check.That("under power, two wheels a third faster than the others: wheelspin, not a lock", t.WheelSpin && !t.WheelLock);
+
+            Set(frame, "Throttle", 0.0);
+            Set(frame, "Brake", 60.0);
+            Set(feedback, "WheelSpeed", new[] { 30.0, 10.0, 30.0, 30.0 });
+            t = TelemetryReader.Read(ref data, settings, false, false);
+            Check.That("under braking, one wheel far slower than the others: a lock, not wheelspin", t.WheelLock && !t.WheelSpin);
+            Set(feedback, "WheelSpeed", new[] { 30.0, 28.0, 30.0, 30.0 });
+            t = TelemetryReader.Read(ref data, settings, false, false);
+            Check.That("a small difference, as in a corner: neither", !t.WheelLock && !t.WheelSpin);
+
+            Set(frame, "CompletedLaps", 7);
+            Set(frame, "LastLapTime", TimeSpan.FromSeconds(90.5));
+            Set(frame, "Sector1Time", (TimeSpan?)TimeSpan.FromSeconds(30));
+            t = TelemetryReader.Read(ref data, settings, false, false);
+            Check.That("laps and lap times", t.CompletedLaps == 7 && Near(t.LastLapSeconds, 90.5) && t.BestLapSeconds == 0);
+            Check.That("sector times, with the ones not driven yet left empty", Near(t.Sectors[0], 30) && double.IsNaN(t.Sectors[1]) && double.IsNaN(t.SectorBests[0]));
 
             Telemetry lean = TelemetryReader.Read(ref data, settings, false, false);
             Check.That("car positions and gaps are skipped when no segment shows them", lean.Track == null && !lean.GapsValid && lean.Abs);

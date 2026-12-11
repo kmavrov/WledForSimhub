@@ -29,7 +29,15 @@ namespace WledForSimHub
         DrsActive = 14,
         PushToPass = 15,
         Impact = 16,
-        StartLights = 17
+        StartLights = 17,
+        LapSessionBest = 18,
+        LapAllTimeBest = 19,
+        Sectors = 20,
+        Pedals = 21,
+        WheelLock = 22,
+        WheelSpin = 23,
+        GBall = 24,
+        Speed = 25
     }
 
     /// <summary>
@@ -126,6 +134,14 @@ namespace WledForSimHub
                 case TestKind.Idle: return Feature.Idle;
                 case TestKind.Impact: return Feature.Impact;
                 case TestKind.StartLights: return Feature.StartLights;
+                case TestKind.LapSessionBest:
+                case TestKind.LapAllTimeBest: return Feature.LapResult;
+                case TestKind.Sectors: return Feature.Sectors;
+                case TestKind.Pedals: return Feature.Pedals;
+                case TestKind.WheelLock:
+                case TestKind.WheelSpin: return Feature.WheelSlip;
+                case TestKind.GBall: return Feature.GBall;
+                case TestKind.Speed: return Feature.Speed;
                 case TestKind.Fuel: return Feature.Fuel;
                 case TestKind.Delta: return Feature.Delta;
                 case TestKind.Gap: return Feature.Gap;
@@ -150,6 +166,36 @@ namespace WledForSimHub
             lit = Math.Min(total, step + 1);
             // Steps 0 to 4 light the lights, steps 5 and 6 hold them, the rest is "go".
             return step < 7 ? StartPhase.Lights : StartPhase.Go;
+        }
+
+        /// <summary>Sector colours: the three sectors come in one after another, one of each kind.</summary>
+        public static SectorResult[] Sectors(double progress)
+        {
+            return new[]
+            {
+                SectorResult.Faster,
+                progress >= 1.0 / 3 ? SectorResult.Best : SectorResult.None,
+                progress >= 2.0 / 3 ? SectorResult.Slower : SectorResult.None
+            };
+        }
+
+        /// <summary>Pedal bars: accelerate through the first half of the test, then brake.</summary>
+        public static void Pedals(double progress, out double throttle, out double brake)
+        {
+            throttle = progress < 0.5 ? progress * 2 : 0;
+            brake = progress < 0.5 ? 0 : 2 - progress * 2;
+        }
+
+        /// <summary>G-force ball: swing to one side and the other, twice.</summary>
+        public static double LateralG(BallSettings ball, double progress)
+        {
+            return Math.Sin(progress * 4 * Math.PI) * ball.FullScaleTenths / 10.0;
+        }
+
+        /// <summary>Speed glow: from standstill to the top speed.</summary>
+        public static double SpeedKmh(SpeedSettings speed, double progress)
+        {
+            return progress * speed.TopSpeedKmh;
         }
 
         /// <summary>Rev lights: sweep from just below the first LED up to the shift point, then hold it.</summary>

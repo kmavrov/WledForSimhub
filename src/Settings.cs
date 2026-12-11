@@ -57,9 +57,26 @@ namespace WledForSimHub
         /// <summary>Impact lights: shown for a while after a hard hit (Flag stays None).</summary>
         public ImpactSettings Impact;
 
+        /// <summary>Shown for a moment when a lap was your best of the session (Flag stays None).</summary>
+        public FlagSettings LapSessionBest;
+
+        /// <summary>Shown instead when the lap was your best ever on this track with this car.</summary>
+        public FlagSettings LapAllTimeBest;
+
+        /// <summary>How long a lap result is shown.</summary>
+        public int LapFlashSeconds = 3;
+
         // ---- Features that draw a picture of their own
 
         public StartLightSettings StartLights;
+
+        public SectorSettings Sectors;
+
+        public PedalSettings Pedals;
+
+        public BallSettings GBall;
+
+        public SpeedSettings Speed;
 
         public RevLightSettings RevLights;
 
@@ -110,6 +127,15 @@ namespace WledForSimHub
 
         /// <summary>Push-to-pass is being used.</summary>
         public AssistSettings PushToPass;
+
+        /// <summary>A wheel is locked under braking. Drawn over its area, like ABS / TC.</summary>
+        public AssistSettings WheelLock;
+
+        /// <summary>A wheel is spinning under power.</summary>
+        public AssistSettings WheelSpin;
+
+        /// <summary>A wheel counts as locked or spinning when it differs from the others by this much.</summary>
+        public int WheelSlipPercent = 15;
 
         /// <summary>Low fuel warning: drawn over its area, like ABS / TC.</summary>
         public AssistSettings Fuel;
@@ -192,7 +218,11 @@ namespace WledForSimHub
             }
             Impact.ThresholdTenths = Numbers.Clamp(Impact.ThresholdTenths, 5, 500);
             Impact.HoldSeconds = Numbers.Clamp(Impact.HoldSeconds, 1, 60);
-            foreach (FlagSettings state in new[] { PitLimiter, Idle, Impact })
+            // Green for a session best and purple for an all-time best, as on a timing screen.
+            if (LapSessionBest == null) LapSessionBest = NewLook("#00FF00", FlagEffect.Flash);
+            if (LapAllTimeBest == null) LapAllTimeBest = NewLook("#B000FF", FlagEffect.Flash);
+            LapFlashSeconds = Numbers.Clamp(LapFlashSeconds, 1, 30);
+            foreach (FlagSettings state in new[] { PitLimiter, Idle, Impact, LapSessionBest, LapAllTimeBest })
             {
                 state.Flag = TrackFlag.None;
                 RepairLook(state, FlagEffect.Solid);
@@ -207,6 +237,8 @@ namespace WledForSimHub
             if (DrsActive == null) DrsActive = NewAssist("#00FF00", FlagEffect.Solid, AssistArea.End);
             if (PushToPass == null) PushToPass = NewAssist("#B000FF", FlagEffect.Solid, AssistArea.Start);
             if (Fuel == null) Fuel = NewAssist("#FF3000", FlagEffect.Pulse, AssistArea.Full);
+            if (WheelLock == null) WheelLock = NewAssist("#FF00A0", FlagEffect.Flash, AssistArea.Start);
+            if (WheelSpin == null) WheelSpin = NewAssist("#FFFF00", FlagEffect.Flash, AssistArea.End);
 
             // The second argument is the area to fall back to when the stored one is not valid.
             RepairAssist(Abs, AssistArea.Start);
@@ -217,6 +249,8 @@ namespace WledForSimHub
             RepairAssist(DrsActive, AssistArea.End);
             RepairAssist(PushToPass, AssistArea.End);
             RepairAssist(Fuel, AssistArea.Full);
+            RepairAssist(WheelLock, AssistArea.Start);
+            RepairAssist(WheelSpin, AssistArea.End);
 
             AssistIntervalMs = Numbers.Clamp(AssistIntervalMs, 30, 2000);
             AssistSizePercent = Numbers.Clamp(AssistSizePercent, 1, 100);
@@ -224,6 +258,7 @@ namespace WledForSimHub
             SpotterNearDistance = Numbers.Clamp(SpotterNearDistance, 0, 99);
             SpotterFarDistance = Numbers.Clamp(SpotterFarDistance, SpotterNearDistance + 1, 100);
             FuelWarningLaps = Numbers.Clamp(FuelWarningLaps, 0, 100);
+            WheelSlipPercent = Numbers.Clamp(WheelSlipPercent, 5, 90);
         }
 
         /// <summary>The features that draw their own picture: start lights, rev lights, car tracker, delta and gap bars.</summary>
@@ -233,6 +268,18 @@ namespace WledForSimHub
             if (StartLights.Color == null) StartLights.Color = "#FF0000";
             if (StartLights.GoColor == null) StartLights.GoColor = "#00FF00";
             StartLights.GoSeconds = Numbers.Clamp(StartLights.GoSeconds, 0, 30);
+
+            if (Sectors == null) Sectors = new SectorSettings();
+            Sectors.HoldSeconds = Numbers.Clamp(Sectors.HoldSeconds, 0, 60);
+
+            if (Pedals == null) Pedals = new PedalSettings();
+
+            if (GBall == null) GBall = new BallSettings();
+            GBall.SizeLeds = Numbers.Clamp(GBall.SizeLeds, 1, 25);
+            GBall.FullScaleTenths = Numbers.Clamp(GBall.FullScaleTenths, 5, 100);
+
+            if (Speed == null) Speed = new SpeedSettings();
+            Speed.TopSpeedKmh = Numbers.Clamp(Speed.TopSpeedKmh, 50, 500);
 
             if (RevLights == null) RevLights = new RevLightSettings();
             RevLights.StartPercent = Numbers.Clamp(RevLights.StartPercent, 0, 98);

@@ -26,7 +26,13 @@ namespace WledForSimHub
         Gap,
         Idle,
         Impact,
-        StartLights
+        StartLights,
+        LapResult,
+        Sectors,
+        Pedals,
+        WheelSlip,
+        GBall,
+        Speed
     }
 
     /// <summary>
@@ -67,6 +73,18 @@ namespace WledForSimHub
         public bool ShowImpact = false;
         /// <summary>Race start lights.</summary>
         public bool ShowStartLights = false;
+        /// <summary>Lap result flash.</summary>
+        public bool ShowLapResult = false;
+        /// <summary>Sector colours.</summary>
+        public bool ShowSectors = false;
+        /// <summary>Pedal bars.</summary>
+        public bool ShowPedals = false;
+        /// <summary>Wheel lock and wheelspin.</summary>
+        public bool ShowWheelSlip = false;
+        /// <summary>G-force ball.</summary>
+        public bool ShowGBall = false;
+        /// <summary>Speed glow.</summary>
+        public bool ShowSpeed = false;
 
         /// <summary>Whether this segment has the given feature ticked.</summary>
         public bool Shows(Feature feature)
@@ -112,7 +130,13 @@ namespace WledForSimHub
             { Feature.Gap, new Tick(delegate(SegmentSettings s) { return s.ShowGap; }, delegate(SegmentSettings s, bool on) { s.ShowGap = on; }) },
             { Feature.Idle, new Tick(delegate(SegmentSettings s) { return s.ShowIdle; }, delegate(SegmentSettings s, bool on) { s.ShowIdle = on; }) },
             { Feature.Impact, new Tick(delegate(SegmentSettings s) { return s.ShowImpact; }, delegate(SegmentSettings s, bool on) { s.ShowImpact = on; }) },
-            { Feature.StartLights, new Tick(delegate(SegmentSettings s) { return s.ShowStartLights; }, delegate(SegmentSettings s, bool on) { s.ShowStartLights = on; }) }
+            { Feature.StartLights, new Tick(delegate(SegmentSettings s) { return s.ShowStartLights; }, delegate(SegmentSettings s, bool on) { s.ShowStartLights = on; }) },
+            { Feature.LapResult, new Tick(delegate(SegmentSettings s) { return s.ShowLapResult; }, delegate(SegmentSettings s, bool on) { s.ShowLapResult = on; }) },
+            { Feature.Sectors, new Tick(delegate(SegmentSettings s) { return s.ShowSectors; }, delegate(SegmentSettings s, bool on) { s.ShowSectors = on; }) },
+            { Feature.Pedals, new Tick(delegate(SegmentSettings s) { return s.ShowPedals; }, delegate(SegmentSettings s, bool on) { s.ShowPedals = on; }) },
+            { Feature.WheelSlip, new Tick(delegate(SegmentSettings s) { return s.ShowWheelSlip; }, delegate(SegmentSettings s, bool on) { s.ShowWheelSlip = on; }) },
+            { Feature.GBall, new Tick(delegate(SegmentSettings s) { return s.ShowGBall; }, delegate(SegmentSettings s, bool on) { s.ShowGBall = on; }) },
+            { Feature.Speed, new Tick(delegate(SegmentSettings s) { return s.ShowSpeed; }, delegate(SegmentSettings s, bool on) { s.ShowSpeed = on; }) }
         };
 
         public SegmentSettings Clone()

@@ -39,6 +39,28 @@ namespace WledForSimHub
         public int StartLit;
         public int StartTotal;
 
+        /// <summary>A lap just finished was a best: which kind, and since when it is on show.</summary>
+        public LapResult LapResult;
+        public int LapResultElapsedMs;
+
+        /// <summary>One entry per sector, or null when no sector has anything to show.</summary>
+        public SectorResult[] Sectors;
+
+        public bool Pedals;
+        public double Throttle;
+        public double Brake;
+
+        public bool WheelLock;
+        public int WheelLockElapsedMs;
+        public bool WheelSpin;
+        public int WheelSpinElapsedMs;
+
+        public bool Ball;
+        public double LateralG;
+
+        public bool Speed;
+        public double SpeedKmh;
+
         /// <summary>The impact lights are on: a hard hit happened and its hold time is still running.</summary>
         public bool Impact;
         public int ImpactElapsedMs;
@@ -110,6 +132,17 @@ namespace WledForSimHub
         private bool _startWasGo;
         private int _startGoSince;
         private bool _startGoRunning;
+        private readonly HeldSignal _wheelLock = new HeldSignal();
+        private readonly HeldSignal _wheelSpin = new HeldSignal();
+
+        /// <summary>Laps finished when we last looked, or -1 when not driving.</summary>
+        private int _lapsSeen = -1;
+        private LapResult _lapResult = LapResult.None;
+        private int _lapResultSince;
+
+        /// <summary>Two lap times this close are the same lap time.</summary>
+        private const double SameTimeSeconds = 0.0005;
+
         private readonly HeldSignal _abs = new HeldSignal();
         private readonly HeldSignal _tc = new HeldSignal();
         private readonly HeldSignal _spotterLeft = new HeldSignal();
@@ -140,6 +173,7 @@ namespace WledForSimHub
             BuildPitLimiter(scene, now, test, live, telemetry);
             BuildImpact(scene, now, test, live, telemetry);
             BuildStartLights(scene, now, test, live, telemetry);
+            BuildLapResult(scene, now, test, live, telemetry);
             BuildAssists(scene, now, test, live, telemetry);
             BuildSpotter(scene, now, test, live, telemetry);
             BuildLastingStates(scene, test, live, telemetry);
@@ -247,12 +281,99 @@ namespace WledForSimHub
             }
         }
 
+        /// <summary>
+        /// A lap result is an event, not a state: it is noticed when the lap count goes
+        /// up by one while driving, and then shown for a few seconds.
+        /// </summary>
+        private void BuildLapResult(Scene scene, int now, TestKind test, bool live, Telemetry telemetry)
+        {
+            if (test == TestKind.LapSessionBest || test == TestKind.LapAllTimeBest)
+            {
+                scene.LapResult = test == TestKind.LapAllTimeBest ? LapResult.AllTimeBest : LapResult.SessionBest;
+                scene.LapResultElapsedMs = _preview.ElapsedMs(now);
+                return;
+            }
+
+            if (!live || !telemetry.Driving)
+            {
+                _lapsSeen = -1;
+                return;
+            }
+            if (_lapsSeen >= 0 && telemetry.CompletedLaps == _lapsSeen + 1)
+            {
+                LapResult result = Judge(telemetry);
+                if (result != LapResult.None)
+                {
+                    _lapResult = result;
+                    _lapResultSince = now;
+                }
+            }
+            _lapsSeen = telemetry.CompletedLaps;
+
+            if (_lapResult == LapResult.None) return;
+            FlagSettings look = _lapResult == LapResult.AllTimeBest ? _settings.LapAllTimeBest : _settings.LapSessionBest;
+            if (look.Enabled && now - _lapResultSince < _settings.LapFlashSeconds * 1000)
+            {
+                scene.LapResult = _lapResult;
+                scene.LapResultElapsedMs = now - _lapResultSince;
+            }
+            else
+            {
+                _lapResult = LapResult.None;
+            }
+        }
+
+        /// <summary>How the lap just finished compares with your best laps.</summary>
+        private static LapResult Judge(Telemetry telemetry)
+        {
+            double last = telemetry.LastLapSeconds;
+            if (last <= 0) return LapResult.None;
+            // "At least as fast as" covers both orders in which a game updates its bests.
+            if (telemetry.AllTimeBestSeconds > 0 && last <= telemetry.AllTimeBestSeconds + SameTimeSeconds) return LapResult.AllTimeBest;
+            if (telemetry.BestLapSeconds > 0 && last <= telemetry.BestLapSeconds + SameTimeSeconds) return LapResult.SessionBest;
+            return LapResult.None;
+        }
+
+        /// <summary>
+        /// At the start of a lap the lap just finished stays on show; after that the
+        /// sectors of the current lap appear as they are completed.
+        /// </summary>
+        private SectorResult[] JudgeSectors(Telemetry telemetry)
+        {
+            if (telemetry.Sectors == null) return null;
+            bool lapJustFinished = telemetry.CurrentLapSeconds < _settings.Sectors.HoldSeconds;
+            double[] times = lapJustFinished ? telemetry.LastLapSectors : telemetry.Sectors;
+
+            SectorResult[] results = new SectorResult[times.Length];
+            bool any = false;
+            for (int i = 0; i < times.Length; i++)
+            {
+                results[i] = JudgeSector(times[i], telemetry.SectorBests[i], telemetry.BestLapSectors[i]);
+                any |= results[i] != SectorResult.None;
+            }
+            return any ? results : null;
+        }
+
+        private static SectorResult JudgeSector(double time, double best, double bestLap)
+        {
+            if (!Numbers.IsFinite(time)) return SectorResult.None;
+            if (Numbers.IsFinite(best) && time <= best + SameTimeSeconds) return SectorResult.Best;
+            if (Numbers.IsFinite(bestLap) && time <= bestLap + SameTimeSeconds) return SectorResult.Faster;
+            return SectorResult.Slower;
+        }
+
         private void BuildAssists(Scene scene, int now, TestKind test, bool live, Telemetry telemetry)
         {
             scene.Abs = _abs.Update(now, test == TestKind.Abs || (live && telemetry.Abs && _settings.Abs.Enabled), test == TestKind.Abs);
             scene.AbsElapsedMs = now - _abs.Since;
             scene.Tc = _tc.Update(now, test == TestKind.Tc || (live && telemetry.Tc && _settings.Tc.Enabled), test == TestKind.Tc);
             scene.TcElapsedMs = now - _tc.Since;
+
+            bool testLock = test == TestKind.WheelLock, testSpin = test == TestKind.WheelSpin;
+            scene.WheelLock = _wheelLock.Update(now, testLock || (live && telemetry.WheelLock && _settings.WheelLock.Enabled), testLock);
+            scene.WheelLockElapsedMs = now - _wheelLock.Since;
+            scene.WheelSpin = _wheelSpin.Update(now, testSpin || (live && telemetry.WheelSpin && _settings.WheelSpin.Enabled), testSpin);
+            scene.WheelSpinElapsedMs = now - _wheelSpin.Since;
         }
 
         private void BuildSpotter(Scene scene, int now, TestKind test, bool live, Telemetry telemetry)
@@ -329,6 +450,51 @@ namespace WledForSimHub
                 scene.Gaps = true;
                 scene.GapAheadSeconds = telemetry.GapAheadSeconds;
                 scene.GapBehindSeconds = telemetry.GapBehindSeconds;
+            }
+
+            BuildDrivingDisplays(scene, now, test, live && telemetry.Driving, telemetry);
+        }
+
+        /// <summary>The displays that follow the car itself: sectors, pedals, G-force ball and speed glow.</summary>
+        private void BuildDrivingDisplays(Scene scene, int now, TestKind test, bool driving, Telemetry telemetry)
+        {
+            double progress = _preview.Progress(now);
+
+            if (test == TestKind.Sectors) scene.Sectors = Preview.Sectors(progress);
+            else if (driving) scene.Sectors = JudgeSectors(telemetry);
+
+            if (test == TestKind.Pedals)
+            {
+                scene.Pedals = true;
+                Preview.Pedals(progress, out scene.Throttle, out scene.Brake);
+            }
+            else if (driving)
+            {
+                scene.Pedals = true;
+                scene.Throttle = telemetry.Throttle;
+                scene.Brake = telemetry.Brake;
+            }
+
+            if (test == TestKind.GBall)
+            {
+                scene.Ball = true;
+                scene.LateralG = Preview.LateralG(_settings.GBall, progress);
+            }
+            else if (driving && telemetry.LateralValid)
+            {
+                scene.Ball = true;
+                scene.LateralG = telemetry.LateralG;
+            }
+
+            if (test == TestKind.Speed)
+            {
+                scene.Speed = true;
+                scene.SpeedKmh = Preview.SpeedKmh(_settings.Speed, progress);
+            }
+            else if (driving)
+            {
+                scene.Speed = true;
+                scene.SpeedKmh = telemetry.SpeedKmh;
             }
         }
 

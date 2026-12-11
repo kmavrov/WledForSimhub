@@ -80,10 +80,8 @@ namespace WledForSimHub
             on.Width = LabelColumnWidth;
             on.Margin = new Thickness(0);
             row.Children.Add(on);
-            row.Children.Add(Label("Lights", 0));
-            ColorEditor(row, "Colour of a start light that is on, #RRGGBB", delegate { return start.Color; }, delegate(string v) { start.Color = v; });
-            row.Children.Add(Label("Go", 0));
-            ColorEditor(row, "Colour of the whole segment when the race starts, #RRGGBB", delegate { return start.GoColor; }, delegate(string v) { start.GoColor = v; });
+            ColorField(row, "Lights", "Colour of a start light that is on, #RRGGBB", delegate { return start.Color; }, delegate(string v) { start.Color = v; });
+            ColorField(row, "Go", "Colour of the whole segment when the race starts, #RRGGBB", delegate { return start.GoColor; }, delegate(string v) { start.GoColor = v; });
             row.Children.Add(TestButton(TestKind.StartLights, "Five lights come on one by one, then go"));
             panel.Children.Add(row);
 
@@ -92,6 +90,21 @@ namespace WledForSimHub
             panel.Children.Add(Note("Mirrors the game's start lights on segments with \"Start lights\" ticked: the segment is divided into one block per light, and the blocks come on as the lights do. "
                 + "When the lights go out the whole segment shows the go colour for a moment. During the start it takes over from flags, rev lights and the rest; only the impact lights and the pit limiter come first. "
                 + "The number of lights is the game's; five are assumed when it does not say. Not every game reports its start lights."));
+            return panel;
+        }
+
+        // ------------------------------------------------------------------ lap result flash
+
+        private UIElement BuildLapResult()
+        {
+            StackPanel panel = new StackPanel();
+            panel.Children.Add(StateRow(Settings.LapSessionBest, "Session best", delegate { RunTest(TestKind.LapSessionBest, TrackFlag.None); }));
+            panel.Children.Add(StateRow(Settings.LapAllTimeBest, "All-time best", delegate { RunTest(TestKind.LapAllTimeBest, TrackFlag.None); }));
+            panel.Children.Add(NumberRow("Show it for this many seconds", Settings.LapFlashSeconds, 1, 30,
+                delegate(int v) { Settings.LapFlashSeconds = v; }));
+            panel.Children.Add(Note("Flashes segments with \"Lap result\" ticked as you cross the line, when the lap was your best of the session, "
+                + "or your best ever with this car on this track, which wins when both are true. A lap that is neither shows nothing. "
+                + "For those seconds it takes over from flags and what is below them. The first timed lap of a session is always a session best."));
             return panel;
         }
 
@@ -112,8 +125,7 @@ namespace WledForSimHub
                 delegate(int v) { rev.ShiftPercent = Math.Max(v, rev.StartPercent + 1); }));
 
             StackPanel colors = Row(6, 2);
-            colors.Children.Add(Label("Bar colours", 0));
-            ColorEditor(colors, "First half of the bar, #RRGGBB", delegate { return rev.ColorLow; }, delegate(string v) { rev.ColorLow = v; });
+            ColorField(colors, "Bar colours", "First half of the bar, #RRGGBB", delegate { return rev.ColorLow; }, delegate(string v) { rev.ColorLow = v; });
             ColorEditor(colors, "Next 30% of the bar, #RRGGBB", delegate { return rev.ColorMid; }, delegate(string v) { rev.ColorMid = v; });
             ColorEditor(colors, "Last 20% of the bar, #RRGGBB", delegate { return rev.ColorHigh; }, delegate(string v) { rev.ColorHigh = v; });
             panel.Children.Add(colors);
@@ -215,14 +227,10 @@ namespace WledForSimHub
             StackPanel panel = new StackPanel();
 
             StackPanel colors = Row(2, 2);
-            colors.Children.Add(Label("You", 0));
-            ColorEditor(colors, "Your car, #RRGGBB", delegate { return tracker.PlayerColor; }, delegate(string v) { tracker.PlayerColor = v; });
-            colors.Children.Add(Label("Cars ahead", 0));
-            ColorEditor(colors, "Cars classified ahead of you, #RRGGBB", delegate { return tracker.AheadColor; }, delegate(string v) { tracker.AheadColor = v; });
-            colors.Children.Add(Label("Cars behind", 0));
-            ColorEditor(colors, "Cars classified behind you, #RRGGBB", delegate { return tracker.BehindColor; }, delegate(string v) { tracker.BehindColor = v; });
-            colors.Children.Add(Label("Start/finish", 0));
-            ColorEditor(colors, "Start/finish line marker, #RRGGBB", delegate { return tracker.StartFinishColor; }, delegate(string v) { tracker.StartFinishColor = v; });
+            ColorField(colors, "You", "Your car, #RRGGBB", delegate { return tracker.PlayerColor; }, delegate(string v) { tracker.PlayerColor = v; });
+            ColorField(colors, "Cars ahead", "Cars classified ahead of you, #RRGGBB", delegate { return tracker.AheadColor; }, delegate(string v) { tracker.AheadColor = v; });
+            ColorField(colors, "Cars behind", "Cars classified behind you, #RRGGBB", delegate { return tracker.BehindColor; }, delegate(string v) { tracker.BehindColor = v; });
+            ColorField(colors, "Start/finish", "Start/finish line marker, #RRGGBB", delegate { return tracker.StartFinishColor; }, delegate(string v) { tracker.StartFinishColor = v; });
             panel.Children.Add(colors);
 
             StackPanel marks = Row(2, 2);
@@ -230,10 +238,8 @@ namespace WledForSimHub
                 delegate(bool v) { tracker.MarkLapped = v; });
             markLapped.Margin = new Thickness(0, 0, 10, 0);
             marks.Children.Add(markLapped);
-            marks.Children.Add(Label("Lapping you", 0));
-            ColorEditor(marks, "A car a lap or more ahead of you, #RRGGBB", delegate { return tracker.LappingColor; }, delegate(string v) { tracker.LappingColor = v; });
-            marks.Children.Add(Label("Backmarker", 0));
-            ColorEditor(marks, "A car a lap or more behind you, #RRGGBB", delegate { return tracker.BackmarkerColor; }, delegate(string v) { tracker.BackmarkerColor = v; });
+            ColorField(marks, "Lapping you", "A car a lap or more ahead of you, #RRGGBB", delegate { return tracker.LappingColor; }, delegate(string v) { tracker.LappingColor = v; });
+            ColorField(marks, "Backmarker", "A car a lap or more behind you, #RRGGBB", delegate { return tracker.BackmarkerColor; }, delegate(string v) { tracker.BackmarkerColor = v; });
             CheckBox markClasses = Toggle("Mark other classes", "Give cars of another class their own colour, whatever their position", tracker.MarkOtherClasses,
                 delegate(bool v) { tracker.MarkOtherClasses = v; });
             markClasses.Margin = new Thickness(0, 0, 10, 0);
@@ -280,12 +286,9 @@ namespace WledForSimHub
             StackPanel panel = new StackPanel();
 
             StackPanel colors = Row(2, 2);
-            colors.Children.Add(Label("Gaining", 0));
-            ColorEditor(colors, "Faster than the reference lap, #RRGGBB", delegate { return delta.GainColor; }, delegate(string v) { delta.GainColor = v; });
-            colors.Children.Add(Label("Losing", 0));
-            ColorEditor(colors, "Slower than the reference lap, #RRGGBB", delegate { return delta.LossColor; }, delegate(string v) { delta.LossColor = v; });
-            colors.Children.Add(Label("Middle marker", 0));
-            ColorEditor(colors, "The LED in the middle of the segment, #RRGGBB (#000000 hides it)", delegate { return delta.CenterColor; }, delegate(string v) { delta.CenterColor = v; });
+            ColorField(colors, "Gaining", "Faster than the reference lap, #RRGGBB", delegate { return delta.GainColor; }, delegate(string v) { delta.GainColor = v; });
+            ColorField(colors, "Losing", "Slower than the reference lap, #RRGGBB", delegate { return delta.LossColor; }, delegate(string v) { delta.LossColor = v; });
+            ColorField(colors, "Middle marker", "The LED in the middle of the segment, #RRGGBB (#000000 hides it)", delegate { return delta.CenterColor; }, delegate(string v) { delta.CenterColor = v; });
             colors.Children.Add(Toggle("Compare with all-time best", "Use the all-time best lap as the reference instead of the best lap of this session", delta.UseAllTimeBest,
                 delegate(bool v) { delta.UseAllTimeBest = v; }));
             colors.Children.Add(TestButton(TestKind.Delta, "Swing from a full gain to a full loss and back"));
@@ -306,12 +309,9 @@ namespace WledForSimHub
             StackPanel panel = new StackPanel();
 
             StackPanel colors = Row(2, 2);
-            colors.Children.Add(Label("Car ahead", 0));
-            ColorEditor(colors, "Bar for the car ahead of you in the standings, #RRGGBB", delegate { return gap.AheadColor; }, delegate(string v) { gap.AheadColor = v; });
-            colors.Children.Add(Label("Car behind", 0));
-            ColorEditor(colors, "Bar for the car behind you in the standings, #RRGGBB", delegate { return gap.BehindColor; }, delegate(string v) { gap.BehindColor = v; });
-            colors.Children.Add(Label("You", 0));
-            ColorEditor(colors, "The LED in the middle of the segment, #RRGGBB", delegate { return gap.CenterColor; }, delegate(string v) { gap.CenterColor = v; });
+            ColorField(colors, "Car ahead", "Bar for the car ahead of you in the standings, #RRGGBB", delegate { return gap.AheadColor; }, delegate(string v) { gap.AheadColor = v; });
+            ColorField(colors, "Car behind", "Bar for the car behind you in the standings, #RRGGBB", delegate { return gap.BehindColor; }, delegate(string v) { gap.BehindColor = v; });
+            ColorField(colors, "You", "The LED in the middle of the segment, #RRGGBB", delegate { return gap.CenterColor; }, delegate(string v) { gap.CenterColor = v; });
             colors.Children.Add(TestButton(TestKind.Gap, "You catch the car ahead while the car behind drops away"));
             panel.Children.Add(colors);
 
@@ -319,6 +319,102 @@ namespace WledForSimHub
                 delegate(int v) { gap.FullScaleTenths = v; }));
             panel.Children.Add(Note("Shown while driving on segments with \"Gap\" ticked. You are the LED in the middle. The bar towards the end of the segment is the car one place ahead of you: it grows as you catch it and fills its half when you are on its bumper. "
                 + "The bar towards the start is the car one place behind, growing as it catches you. Tick Reverse on the segment to swap the sides. Not every game reports gaps."));
+            return panel;
+        }
+
+        // ------------------------------------------------------------------ sector colours
+
+        private UIElement BuildSectors()
+        {
+            SectorSettings sectors = Settings.Sectors;
+            StackPanel panel = new StackPanel();
+
+            StackPanel colors = Row(2, 2);
+            ColorField(colors, "Your best", "Your best time in that sector, #RRGGBB", delegate { return sectors.BestColor; }, delegate(string v) { sectors.BestColor = v; });
+            ColorField(colors, "Faster", "Faster than the same sector of your best lap, #RRGGBB", delegate { return sectors.FasterColor; }, delegate(string v) { sectors.FasterColor = v; });
+            ColorField(colors, "Slower", "Slower than the same sector of your best lap, #RRGGBB", delegate { return sectors.SlowerColor; }, delegate(string v) { sectors.SlowerColor = v; });
+            colors.Children.Add(TestButton(TestKind.Sectors, "Three sectors come in one after another, one of each kind"));
+            panel.Children.Add(colors);
+
+            panel.Children.Add(NumberRow("At the start of a lap, keep showing the lap just finished for this many seconds", sectors.HoldSeconds, 0, 60,
+                delegate(int v) { sectors.HoldSeconds = v; }));
+            panel.Children.Add(Note("Shown while driving on segments with \"Sectors\" ticked: the segment is divided into three blocks, and each lights up when its sector is completed. "
+                + "A sector is compared with your best time in it and with the same sector of your best lap. Not every game reports sector times."));
+            return panel;
+        }
+
+        // ------------------------------------------------------------------ pedal bars
+
+        private UIElement BuildPedals()
+        {
+            PedalSettings pedals = Settings.Pedals;
+            StackPanel panel = new StackPanel();
+
+            StackPanel colors = Row(2, 2);
+            ColorField(colors, "Throttle", "Throttle bar, #RRGGBB", delegate { return pedals.ThrottleColor; }, delegate(string v) { pedals.ThrottleColor = v; });
+            ColorField(colors, "Brake", "Brake bar, #RRGGBB", delegate { return pedals.BrakeColor; }, delegate(string v) { pedals.BrakeColor = v; });
+            ColorField(colors, "Middle marker", "The LED in the middle of the segment, #RRGGBB (#000000 hides it)", delegate { return pedals.CenterColor; }, delegate(string v) { pedals.CenterColor = v; });
+            colors.Children.Add(TestButton(TestKind.Pedals, "Accelerate, then brake"));
+            panel.Children.Add(colors);
+
+            panel.Children.Add(Note("Shown while driving on segments with \"Pedals\" ticked: the throttle bar grows from the middle towards the end of the segment, "
+                + "the brake bar from the middle towards the start. Tick Reverse on the segment to swap the sides."));
+            return panel;
+        }
+
+        // ------------------------------------------------------------------ wheel lock / wheelspin
+
+        private UIElement BuildWheelSlip()
+        {
+            StackPanel panel = new StackPanel();
+            panel.Children.Add(StateRow(Settings.WheelLock, "Wheel lock", delegate { RunTest(TestKind.WheelLock, TrackFlag.None); }, AreaPicker(Settings.WheelLock)));
+            panel.Children.Add(StateRow(Settings.WheelSpin, "Wheelspin", delegate { RunTest(TestKind.WheelSpin, TrackFlag.None); }, AreaPicker(Settings.WheelSpin)));
+            panel.Children.Add(NumberRow("A wheel is locked or spinning when it differs from the others by this %", Settings.WheelSlipPercent, 5, 90,
+                delegate(int v) { Settings.WheelSlipPercent = v; }));
+            panel.Children.Add(Note("Shown on segments with \"Lock / spin\" ticked, over their area like ABS / TC, with the same tempo and area size. "
+                + "A lock is a wheel turning clearly slower than the fastest one while you brake; wheelspin is a wheel turning clearly faster than the slowest one under power. "
+                + "Raise the percentage if tight corners set it off. A car spinning all its driven wheels equally on four-wheel drive is not seen. Not every game reports wheel speeds."));
+            return panel;
+        }
+
+        // ------------------------------------------------------------------ G-force ball
+
+        private UIElement BuildBall()
+        {
+            BallSettings ball = Settings.GBall;
+            StackPanel panel = new StackPanel();
+
+            StackPanel colors = Row(2, 2);
+            ColorField(colors, "Dot", "Colour of the dot, #RRGGBB", delegate { return ball.Color; }, delegate(string v) { ball.Color = v; });
+            colors.Children.Add(TestButton(TestKind.GBall, "Swing to one side and the other"));
+            panel.Children.Add(colors);
+
+            panel.Children.Add(NumberRow("LEDs used for the dot", ball.SizeLeds, 1, 25,
+                delegate(int v) { ball.SizeLeds = v; }));
+            panel.Children.Add(NumberRow("The dot reaches the end of the segment at this many tenths of a G (30 = 3 G)", ball.FullScaleTenths, 5, 100,
+                delegate(int v) { ball.FullScaleTenths = v; }));
+            panel.Children.Add(Note("Shown while driving on segments with \"G-force ball\" ticked: a dot rests in the middle and moves towards one end as the sideways G-force grows. "
+                + "Which way is left depends on the game: tick Reverse on the segment if it moves the wrong way. Not every game reports accelerations."));
+            return panel;
+        }
+
+        // ------------------------------------------------------------------ speed glow
+
+        private UIElement BuildSpeed()
+        {
+            SpeedSettings speed = Settings.Speed;
+            StackPanel panel = new StackPanel();
+
+            StackPanel colors = Row(2, 2);
+            ColorField(colors, "Standing still", "Colour at no speed, #RRGGBB", delegate { return speed.SlowColor; }, delegate(string v) { speed.SlowColor = v; });
+            ColorField(colors, "Top speed", "Colour at the top speed and above, #RRGGBB", delegate { return speed.FastColor; }, delegate(string v) { speed.FastColor = v; });
+            colors.Children.Add(TestButton(TestKind.Speed, "From standstill to the top speed"));
+            panel.Children.Add(colors);
+
+            panel.Children.Add(NumberRow("Top speed, km/h", speed.TopSpeedKmh, 50, 500,
+                delegate(int v) { speed.TopSpeedKmh = v; }));
+            panel.Children.Add(Note("Shown while driving on segments with \"Speed glow\" ticked: the whole segment takes a colour between the two, by how fast you are going. "
+                + "It is the last display before idle, so it suits a segment that shows nothing else."));
             return panel;
         }
 

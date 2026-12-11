@@ -16,7 +16,7 @@ namespace WledForSimHub.Tests
 
         private static readonly string[] Legend =
         {
-            "FFB400=y", "00FF00=g", "0000FF=b", "FFFFFF=w", "FF0000=r", "FF00FF=m", "FF6400=a", "00C8FF=t", "181818=i"
+            "FFB400=y", "00FF00=g", "0000FF=b", "FFFFFF=w", "FF0000=r", "FF00FF=m", "FF6400=a", "00C8FF=t", "181818=i", "B000FF=p", "FF00A0=k"
         };
 
         /// <summary>A renderer with one strip of one segment, and the game's side of things.</summary>
@@ -83,6 +83,8 @@ namespace WledForSimHub.Tests
             ShortBursts();
             ImpactLights();
             RaceStart();
+            LapResults();
+            DrivingDisplays();
             AskingForExpensiveData();
         }
 
@@ -448,6 +450,101 @@ namespace WledForSimHub.Tests
             Check.Equal("the Test button: all five", "rrrrrrrrrr", rig.Last);
             rig.Renderer.Tick(T0 + 100 + 3000);
             Check.Equal("the Test button: go", "gggggggggg", rig.Last);
+        }
+
+        /// <summary>Telemetry of a car on track with the given lap count and times.</summary>
+        private static Telemetry Lap(Rig rig, int completed, double last, double best, double allTime)
+        {
+            Telemetry t = rig.Game(0);
+            t.Driving = true;
+            t.CompletedLaps = completed;
+            t.LastLapSeconds = last;
+            t.BestLapSeconds = best;
+            t.AllTimeBestSeconds = allTime;
+            return t;
+        }
+
+        private static void LapResults()
+        {
+            Check.Group("Renderer: lap result flash (g session best, p all-time best)");
+            Rig rig = new Rig(10);
+            rig.Segment.ShowLapResult = true;
+            rig.Tick(T0, Lap(rig, 3, 90, 90, 85));
+            Check.That("joining with three laps done: nothing", rig.Sent.Frames.Count == 0);
+
+            rig.Tick(T0 + 100, Lap(rig, 4, 88, 88, 85));
+            Check.Equal("lap four is the best of the session: green", "gggggggggg", rig.Last);
+            rig.Tick(T0 + 3100, Lap(rig, 4, 88, 88, 85));
+            Check.That("three seconds later it is over", rig.Sent.Releases.Count == 1);
+
+            rig.Tick(T0 + 5000, Lap(rig, 5, 84, 84, 85));
+            Check.Equal("lap five beats the all-time best, which the game has not updated yet: purple", "pppppppppp", rig.Last);
+
+            rig.Sent.Clear();
+            rig.Tick(T0 + 9000, Lap(rig, 6, 95, 84, 84));
+            Check.That("a slower lap: nothing", rig.Sent.Frames.Count == 0 && rig.Sent.Releases.Count == 1);
+
+            rig = new Rig(10);
+            rig.Segment.ShowLapResult = true;
+            rig.Settings.LapSessionBest.Enabled = false;
+            rig.Tick(T0, Lap(rig, 1, 90, 90, 0));
+            rig.Tick(T0 + 100, Lap(rig, 2, 88, 88, 0));
+            Check.That("session best switched off: nothing", rig.Sent.Frames.Count == 0);
+            rig.Renderer.Preview.Start(TestKind.LapAllTimeBest, TrackFlag.None, 4000, T0 + 200);
+            rig.Renderer.Tick(T0 + 200);
+            Check.Equal("the Test button shows the all-time best look", "pppppppppp", rig.Last);
+        }
+
+        private static void DrivingDisplays()
+        {
+            Check.Group("Renderer: sectors, pedals and wheel lock (p best, g faster or throttle, k wheel lock)");
+            Rig rig = new Rig(9);
+            rig.Segment.ShowFlags = false;
+            rig.Segment.ShowSectors = true;
+            Telemetry t = rig.Game(0);
+            t.Driving = true;
+            t.CurrentLapSeconds = 40;
+            t.Sectors = new[] { 30.0, double.NaN, double.NaN };
+            t.LastLapSectors = new[] { 31.0, 29.0, 35.0 };
+            t.SectorBests = new[] { 30.0, 28.0, 35.0 };
+            t.BestLapSectors = new[] { 31.0, 30.0, 34.0 };
+            rig.Tick(T0, t);
+            Check.Equal("mid-lap: the first sector, a best, is lit", "pp.......", rig.Last);
+
+            t = rig.Game(0);
+            t.Driving = true;
+            t.CurrentLapSeconds = 2;
+            t.Sectors = new[] { double.NaN, double.NaN, double.NaN };
+            t.LastLapSectors = new[] { 30.0, 29.0, 35.0 };
+            t.SectorBests = new[] { 30.0, 28.0, 35.0 };
+            t.BestLapSectors = new[] { 31.0, 30.0, 34.0 };
+            rig.Tick(T0 + 1000, t);
+            Check.Equal("just over the line: the lap just finished stays on show", "pp.gg.ppp", rig.Last);
+
+            t.CurrentLapSeconds = 6;
+            rig.Tick(T0 + 5000, t);
+            Check.That("five seconds into the new lap, with no sector done yet: nothing", rig.Sent.Releases.Count == 1);
+
+            rig = new Rig(11);
+            rig.Segment.ShowFlags = false;
+            rig.Segment.ShowPedals = true;
+            rig.Segment.ShowSpeed = true;
+            t = rig.Game(0);
+            t.Driving = true;
+            t.Throttle = 1;
+            t.SpeedKmh = 300;
+            rig.Tick(T0, t);
+            Check.Equal("pedal bars come before the speed glow on a shared segment", ".....?ggggg", rig.Last);
+            rig.Tick(T0 + 100, rig.Game(0));
+            Check.That("paused or in the menus: nothing", rig.Sent.Releases.Count == 1);
+
+            rig = new Rig(20);
+            rig.Segment.ShowWheelSlip = true;
+            t = rig.Game(0);
+            t.Driving = true;
+            t.WheelLock = true;
+            rig.Tick(T0, t);
+            Check.Equal("a locked wheel lights its area, like ABS", "kkkkk...............", rig.Last);
         }
 
         private static void AskingForExpensiveData()

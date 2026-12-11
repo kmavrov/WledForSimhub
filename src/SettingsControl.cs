@@ -59,6 +59,7 @@ namespace WledForSimHub
             root.Children.Add(Section("PIT LIMITER", BuildPitLimiter()));
             root.Children.Add(Section("IMPACT LIGHTS", BuildImpact()));
             root.Children.Add(Section("RACE START LIGHTS", BuildStartLights()));
+            root.Children.Add(Section("LAP RESULT FLASH", BuildLapResult()));
             root.Children.Add(Section("REV LIGHTS", BuildRevLights()));
             root.Children.Add(Section("ABS / TRACTION CONTROL", BuildAssists()));
             root.Children.Add(Section("SPOTTER", BuildSpotter()));
@@ -67,6 +68,11 @@ namespace WledForSimHub
             root.Children.Add(Section("CAR TRACKER", BuildTracker()));
             root.Children.Add(Section("DELTA TO BEST LAP", BuildDelta()));
             root.Children.Add(Section("GAP TO CARS AHEAD AND BEHIND", BuildGap()));
+            root.Children.Add(Section("SECTOR COLOURS", BuildSectors()));
+            root.Children.Add(Section("PEDAL BARS", BuildPedals()));
+            root.Children.Add(Section("WHEEL LOCK / WHEELSPIN", BuildWheelSlip()));
+            root.Children.Add(Section("G-FORCE BALL", BuildBall()));
+            root.Children.Add(Section("SPEED GLOW", BuildSpeed()));
             root.Children.Add(Section("IDLE", BuildIdle()));
 
             ScrollViewer scroll = new ScrollViewer();
@@ -236,6 +242,10 @@ namespace WledForSimHub
                 "Flash this segment after a hard hit. It takes over from everything else here, the pit limiter included."),
             new ShowsChoice(Feature.StartLights, "Start lights",
                 "Show the race start lights on this segment. During the start they take over from flags, rev lights and everything below them here."),
+            new ShowsChoice(Feature.LapResult, "Lap result",
+                "Flash this segment when a lap was your best of the session or your best ever. For those few seconds it takes over from flags and everything below them here."),
+            new ShowsChoice(Feature.WheelSlip, "Lock / spin",
+                "Show a locked or spinning wheel on this segment, like ABS / TC. Hidden while a flag or the pit limiter is shown here."),
             new ShowsChoice(Feature.Assists, "ABS / TC",
                 "Show ABS and traction control on this segment, on top of rev lights if it shows those. Hidden while a flag or the pit limiter is shown here."),
             new ShowsChoice(Feature.Spotter, "Spotter",
@@ -252,6 +262,14 @@ namespace WledForSimHub
                 "Show the delta to best lap on this segment while driving. Rev lights and the car tracker take its place if this segment shows those too."),
             new ShowsChoice(Feature.Gap, "Gap",
                 "Show the gap to the cars ahead and behind on this segment while driving. Rev lights, the car tracker and the delta bar take its place if this segment shows those too."),
+            new ShowsChoice(Feature.Sectors, "Sectors",
+                "Show the sector colours on this segment while driving. Rev lights, the car tracker, the delta bar and the gap bars take their place if this segment shows those too."),
+            new ShowsChoice(Feature.Pedals, "Pedals",
+                "Show throttle and brake as two bars on this segment while driving. The displays listed before it take its place if this segment shows those too."),
+            new ShowsChoice(Feature.GBall, "G-force ball",
+                "Show the sideways G-force as a moving dot on this segment while driving. The displays listed before it take its place if this segment shows those too."),
+            new ShowsChoice(Feature.Speed, "Speed glow",
+                "Colour this segment by speed while driving. The displays listed before it take its place if this segment shows those too."),
             new ShowsChoice(Feature.Idle, "Idle",
                 "Show the idle look on this segment while the game runs and it has nothing else to show, instead of going dark or handing the strip back to WLED")
         };
@@ -432,6 +450,13 @@ namespace WledForSimHub
 
             row.Children.Add(picker);
             row.Children.Add(box);
+        }
+
+        /// <summary>A colour to edit, with its name in front.</summary>
+        private void ColorField(Panel row, string label, string toolTip, Func<string> get, Action<string> set)
+        {
+            row.Children.Add(Label(label, 0));
+            ColorEditor(row, toolTip, get, set);
         }
 
         /// <summary>One row with enable, two colours, effect and a test button.</summary>

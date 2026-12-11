@@ -18,6 +18,10 @@ namespace WledForSimHub.Tests
             BasicEffects();
             RevLights();
             StartLights();
+            Sectors();
+            Pedals();
+            Ball();
+            SpeedGlow();
             Overlays();
             Tracker();
             TrackerLimits();
@@ -53,6 +57,62 @@ namespace WledForSimHub.Tests
             Check.Equal("one LED per light: no room for gaps", "RR...", Picture.Of(frame, "FF0000=R"));
             Effects.RenderStartLights(2, 0, red, 5, frame);
             Check.Equal("no lights at all: dark", ".....", Picture.Of(frame, "FF0000=R"));
+        }
+
+        private static void Sectors()
+        {
+            Check.Group("Effects: sector colours (9 LEDs; P your best, G faster, Y slower)");
+            SectorSettings sectors = new SectorSettings();
+            string[] legend = { "B000FF=P", "00FF00=G", "FFB400=Y" };
+            byte[] frame = new byte[9 * 3];
+            Effects.RenderSectors(sectors, new[] { SectorResult.Faster, SectorResult.Best, SectorResult.None }, 9, frame);
+            Check.Equal("two sectors done, the third still dark", "GG.PP....", Picture.Of(frame, legend));
+            Effects.RenderSectors(sectors, new[] { SectorResult.Slower, SectorResult.Slower, SectorResult.Best }, 9, frame);
+            Check.Equal("a whole lap", "YY.YY.PPP", Picture.Of(frame, legend));
+        }
+
+        private static void Pedals()
+        {
+            Check.Group("Effects: pedal bars (11 LEDs; G throttle, R brake, c the middle)");
+            PedalSettings pedals = new PedalSettings();
+            string[] legend = { "00FF00=G", "FF0000=R", "202020=c" };
+            byte[] frame = new byte[11 * 3];
+            Effects.RenderPedals(pedals, 0, 0, 11, frame);
+            Check.Equal("both released: only the middle marker", ".....c.....", Picture.Of(frame, legend));
+            Effects.RenderPedals(pedals, 1, 0, 11, frame);
+            Check.Equal("full throttle fills the half towards the end", ".....cGGGGG", Picture.Of(frame, legend));
+            Effects.RenderPedals(pedals, 0, 0.4, 11, frame);
+            Check.Equal("40% brake grows towards the start", "...RRc.....", Picture.Of(frame, legend));
+            Effects.RenderPedals(pedals, 0.2, 1, 11, frame);
+            Check.Equal("both at once", "RRRRRcG....", Picture.Of(frame, legend));
+        }
+
+        private static void Ball()
+        {
+            Check.Group("Effects: G-force ball (11 LEDs, 3 LEDs wide, end of the segment at 3 G)");
+            BallSettings ball = new BallSettings();
+            byte[] frame = new byte[11 * 3];
+            Effects.RenderBall(ball, 0, 11, frame);
+            Check.Equal("no sideways force: in the middle", "....WWW....", Picture.Of(frame, "FFFFFF=W"));
+            Effects.RenderBall(ball, 1.5, 11, frame);
+            Check.Equal("1.5 G: halfway to the end", "......WWW..", Picture.Of(frame, "FFFFFF=W"));
+            Effects.RenderBall(ball, 3, 11, frame);
+            Check.Equal("3 G: at the end", "........WWW", Picture.Of(frame, "FFFFFF=W"));
+            Effects.RenderBall(ball, -9, 11, frame);
+            Check.Equal("far beyond full scale the other way: stays on the strip", "WWW........", Picture.Of(frame, "FFFFFF=W"));
+        }
+
+        private static void SpeedGlow()
+        {
+            Check.Group("Effects: speed glow (blue at standstill, red at 300 km/h)");
+            SpeedSettings speed = new SpeedSettings();
+            byte[] frame = new byte[2 * 3];
+            Effects.RenderSpeed(speed, 0, 2, frame);
+            Check.Equal("standing still", "0000FF", Picture.Hex(frame, 0));
+            Effects.RenderSpeed(speed, 150, 2, frame);
+            Check.Equal("half the top speed: halfway between the colours", "800080", Picture.Hex(frame, 1));
+            Effects.RenderSpeed(speed, 400, 2, frame);
+            Check.Equal("above the top speed: the fast colour", "FF0000", Picture.Hex(frame, 0));
         }
 
         private static void BasicEffects()
