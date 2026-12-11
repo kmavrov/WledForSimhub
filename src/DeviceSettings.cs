@@ -25,7 +25,8 @@ namespace WledForSimHub
         Delta,
         Gap,
         Idle,
-        Impact
+        Impact,
+        StartLights
     }
 
     /// <summary>
@@ -64,6 +65,8 @@ namespace WledForSimHub
         public bool ShowIdle = false;
         /// <summary>Impact lights: flash after a hard hit. They take over from everything else here.</summary>
         public bool ShowImpact = false;
+        /// <summary>Race start lights.</summary>
+        public bool ShowStartLights = false;
 
         /// <summary>Whether this segment has the given feature ticked.</summary>
         public bool Shows(Feature feature)
@@ -108,7 +111,8 @@ namespace WledForSimHub
             { Feature.Delta, new Tick(delegate(SegmentSettings s) { return s.ShowDelta; }, delegate(SegmentSettings s, bool on) { s.ShowDelta = on; }) },
             { Feature.Gap, new Tick(delegate(SegmentSettings s) { return s.ShowGap; }, delegate(SegmentSettings s, bool on) { s.ShowGap = on; }) },
             { Feature.Idle, new Tick(delegate(SegmentSettings s) { return s.ShowIdle; }, delegate(SegmentSettings s, bool on) { s.ShowIdle = on; }) },
-            { Feature.Impact, new Tick(delegate(SegmentSettings s) { return s.ShowImpact; }, delegate(SegmentSettings s, bool on) { s.ShowImpact = on; }) }
+            { Feature.Impact, new Tick(delegate(SegmentSettings s) { return s.ShowImpact; }, delegate(SegmentSettings s, bool on) { s.ShowImpact = on; }) },
+            { Feature.StartLights, new Tick(delegate(SegmentSettings s) { return s.ShowStartLights; }, delegate(SegmentSettings s, bool on) { s.ShowStartLights = on; }) }
         };
 
         public SegmentSettings Clone()

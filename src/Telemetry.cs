@@ -42,6 +42,16 @@ namespace WledForSimHub
         public bool DrsOpen;
         public bool PushToPass;
 
+        /// <summary>How many start lights to draw when the game gives no count, and in the Test.</summary>
+        public const int DefaultStartLights = 5;
+
+        /// <summary>Where the race start is: nothing going on, lights coming on, or started.</summary>
+        public StartPhase StartPhase;
+        /// <summary>While the lights are coming on: how many are lit.</summary>
+        public int StartLit;
+        /// <summary>How many start lights there are.</summary>
+        public int StartTotal;
+
         /// <summary>
         /// How hard the car is being pushed forwards, backwards or sideways, in G. Zero
         /// when the game does not say. Braking and cornering count too: a GT car reaches
@@ -79,6 +89,17 @@ namespace WledForSimHub
         {
             return (FlagMask & (1 << (int)flag)) != 0;
         }
+    }
+
+    /// <summary>The race start, as far as the start lights are concerned.</summary>
+    public enum StartPhase
+    {
+        /// <summary>No start in progress, or the game does not report one.</summary>
+        None = 0,
+        /// <summary>The lights are coming on, or are all on.</summary>
+        Lights = 1,
+        /// <summary>The lights went out: go.</summary>
+        Go = 2
     }
 
     /// <summary>

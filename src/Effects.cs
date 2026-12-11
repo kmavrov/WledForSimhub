@@ -113,6 +113,25 @@ namespace WledForSimHub
 
         // ------------------------------------------------------------------ Features that draw a picture of their own
 
+        /// <summary>
+        /// Race start lights: the segment is divided into one block per light, and the
+        /// first <paramref name="lit"/> blocks are on. Blocks are separated by a dark LED
+        /// when there is room for one.
+        /// </summary>
+        public static void RenderStartLights(int lit, int total, byte[] color, int count, byte[] frame)
+        {
+            Array.Clear(frame, 0, count * 3);
+            if (total <= 0) return;
+            for (int light = 0; light < Math.Min(lit, total); light++)
+            {
+                int from = light * count / total;
+                int to = (light + 1) * count / total;
+                // Leave the last LED of a block dark as a gap, except on the last block.
+                if (to - from >= 3 && light < total - 1) to--;
+                Fill(frame, from, to - from, color);
+            }
+        }
+
         private const int ShiftFlashMs = 90;
 
         /// <summary>

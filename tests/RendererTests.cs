@@ -82,6 +82,7 @@ namespace WledForSimHub.Tests
             Identify();
             ShortBursts();
             ImpactLights();
+            RaceStart();
             AskingForExpensiveData();
         }
 
@@ -386,6 +387,67 @@ namespace WledForSimHub.Tests
             rig.Renderer.Telemetry = after;
             rig.Renderer.Tick(T0);
             Check.Equal("a hit that came and went between two draws is not lost", "bbbbb.....", rig.Last);
+        }
+
+        private static void RaceStart()
+        {
+            Check.Group("Renderer: race start lights (r red, g green, y flag)");
+            Rig rig = new Rig(10);
+            rig.Segment.ShowStartLights = true;
+            Telemetry t = rig.Game(0);
+            t.StartPhase = StartPhase.Lights;
+            t.StartLit = 2;
+            t.StartTotal = 5;
+            t.FlagMask = 1 << (int)TrackFlag.Yellow;
+            rig.Tick(T0, t);
+            Check.Equal("two of five lights, shown instead of the flag", "rrrr......", rig.Last);
+
+            t = rig.Game(0);
+            t.StartPhase = StartPhase.Lights;
+            t.StartLit = 5;
+            t.StartTotal = 5;
+            rig.Tick(T0 + 1000, t);
+            Check.Equal("all five", "rrrrrrrrrr", rig.Last);
+
+            t = rig.Game(0);
+            t.StartPhase = StartPhase.Go;
+            rig.Tick(T0 + 2000, t);
+            Check.Equal("lights out: the go colour", "gggggggggg", rig.Last);
+            t = rig.Game(0);
+            t.StartPhase = StartPhase.Go;
+            rig.Tick(T0 + 4000, t);
+            Check.That("two seconds later it is over, though the game still says go", rig.Sent.Releases.Count == 1);
+
+            rig.Tick(T0 + 5000, rig.Game(0));
+            t = rig.Game(0);
+            t.StartPhase = StartPhase.Go;
+            rig.Sent.Clear();
+            rig.Tick(T0 + 6000, t);
+            Check.That("go reported again later, after a pause say: not shown again", rig.Sent.Frames.Count == 0);
+
+            rig = new Rig(10);
+            rig.Segment.ShowStartLights = true;
+            t = rig.Game(0);
+            t.StartPhase = StartPhase.Go;
+            rig.Tick(T0, t);
+            Check.That("go without having seen the lights (joined mid-race): nothing", rig.Sent.Frames.Count == 0);
+
+            rig = new Rig(10);
+            rig.Segment.ShowStartLights = true;
+            rig.Settings.StartLights.Enabled = false;
+            t = rig.Game(0);
+            t.StartPhase = StartPhase.Lights;
+            t.StartLit = 3;
+            t.StartTotal = 5;
+            rig.Tick(T0, t);
+            Check.That("switched off: nothing", rig.Sent.Frames.Count == 0);
+            rig.Renderer.Preview.Start(TestKind.StartLights, TrackFlag.None, 4000, T0 + 100);
+            rig.Renderer.Tick(T0 + 100);
+            Check.Equal("the Test button: the first light", "rr........", rig.Last);
+            rig.Renderer.Tick(T0 + 100 + 1700);
+            Check.Equal("the Test button: all five", "rrrrrrrrrr", rig.Last);
+            rig.Renderer.Tick(T0 + 100 + 3000);
+            Check.Equal("the Test button: go", "gggggggggg", rig.Last);
         }
 
         private static void AskingForExpensiveData()

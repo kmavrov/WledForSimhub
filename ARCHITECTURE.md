@@ -80,10 +80,11 @@ They share:
 
 1. The impact lights take the whole segment.
 2. Otherwise the pit limiter takes the whole segment.
-3. Otherwise a flag takes the whole segment.
-4. Otherwise one base is drawn, the first that applies: rev lights, car tracker, delta bar, gap bars, idle.
-5. Overlays are drawn on the base, each over its own area: fuel, DRS / push-to-pass, ABS / TC.
-6. The spotter is drawn last, over the flag, the base and the overlays.
+3. Otherwise the race start lights take the whole segment.
+4. Otherwise a flag takes the whole segment.
+5. Otherwise one base is drawn, the first that applies: rev lights, car tracker, delta bar, gap bars, idle.
+6. Overlays are drawn on the base, each over its own area: fuel, DRS / push-to-pass, ABS / TC.
+7. The spotter is drawn last, over the flag, the base and the overlays.
 
 A segment only takes part in a layer if it has that feature ticked under Shows (`SegmentSettings.ShowFlags` and
 so on). If nothing applies, the segment draws nothing; if that is true of every segment of a strip, the strip is

@@ -78,6 +78,21 @@ namespace WledForSimHub.Tests
             Check.That("track: the car of another class is marked", !t.Track.OtherClass[0] && t.Track.OtherClass[2]);
             Check.That("no delta without a reference lap", !t.DeltaValid);
             Check.That("no accelerations from the game: no G-force", t.GForce == 0);
+            Check.That("no start in progress", t.StartPhase == StartPhase.None);
+
+            Set(frame, "StartLightsState", StartLightsState.Building);
+            Set(frame, "StartLightsPosition", 3);
+            Set(frame, "StartLightsTotal", 6);
+            t = TelemetryReader.Read(ref data, settings, false, false);
+            Check.That("start lights coming on: three of six", t.StartPhase == StartPhase.Lights && t.StartLit == 3 && t.StartTotal == 6);
+            Set(frame, "StartLightsState", StartLightsState.Set);
+            Set(frame, "StartLightsTotal", 0);
+            t = TelemetryReader.Read(ref data, settings, false, false);
+            Check.That("all on, and five assumed when the game gives no count", t.StartPhase == StartPhase.Lights && t.StartLit == 5 && t.StartTotal == 5);
+            Set(frame, "StartLightsState", StartLightsState.Go);
+            t = TelemetryReader.Read(ref data, settings, false, false);
+            Check.That("lights out: go", t.StartPhase == StartPhase.Go);
+            Set(frame, "StartLightsState", StartLightsState.Inactive);
 
             Set(frame, "GlobalAccelerationG", -3.5);
             t = TelemetryReader.Read(ref data, settings, false, false);

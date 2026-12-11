@@ -10,6 +10,14 @@ Versions 0.1.0 to 0.8.0 were numbered after the fact, when versioning was introd
 The repository's history starts at 0.12.1: earlier versions are described here but are not available as tags
 or downloads.
 
+## [0.13.0] - 2026-12-11
+
+### Added
+- Race start lights: segments with "Start lights" ticked mirror the game's start sequence. The segment is
+  divided into one block per light and the blocks come on as the lights do; when the lights go out the whole
+  segment shows a "go" colour for two seconds. The two colours and the time are settings. During the start
+  it takes over from flags, rev lights and the rest of the segment.
+
 ## [0.12.1] - 2026-12-10
 
 ### Fixed
@@ -225,4 +233,5 @@ No change to the plugin itself.
 - Property `WledFlagsPlugin.ActiveFlag`.
 - `build.sh`, which builds with the C# compiler inside the SimHub Wine prefix.
 
+[0.13.0]: https://github.com/kmavrov/WledForSimhub/releases/tag/v0.13.0
 [0.12.1]: https://github.com/kmavrov/WledForSimhub/releases/tag/v0.12.1

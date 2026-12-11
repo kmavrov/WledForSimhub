@@ -68,6 +68,33 @@ namespace WledForSimHub
             return panel;
         }
 
+        // ------------------------------------------------------------------ race start lights
+
+        private UIElement BuildStartLights()
+        {
+            StartLightSettings start = Settings.StartLights;
+            StackPanel panel = new StackPanel();
+
+            StackPanel row = Row(2, 2);
+            CheckBox on = Toggle("Start lights", "Show the race start sequence", start.Enabled, delegate(bool v) { start.Enabled = v; });
+            on.Width = LabelColumnWidth;
+            on.Margin = new Thickness(0);
+            row.Children.Add(on);
+            row.Children.Add(Label("Lights", 0));
+            ColorEditor(row, "Colour of a start light that is on, #RRGGBB", delegate { return start.Color; }, delegate(string v) { start.Color = v; });
+            row.Children.Add(Label("Go", 0));
+            ColorEditor(row, "Colour of the whole segment when the race starts, #RRGGBB", delegate { return start.GoColor; }, delegate(string v) { start.GoColor = v; });
+            row.Children.Add(TestButton(TestKind.StartLights, "Five lights come on one by one, then go"));
+            panel.Children.Add(row);
+
+            panel.Children.Add(NumberRow("Show the go colour for this many seconds (0 = not at all)", start.GoSeconds, 0, 30,
+                delegate(int v) { start.GoSeconds = v; }));
+            panel.Children.Add(Note("Mirrors the game's start lights on segments with \"Start lights\" ticked: the segment is divided into one block per light, and the blocks come on as the lights do. "
+                + "When the lights go out the whole segment shows the go colour for a moment. During the start it takes over from flags, rev lights and the rest; only the impact lights and the pit limiter come first. "
+                + "The number of lights is the game's; five are assumed when it does not say. Not every game reports its start lights."));
+            return panel;
+        }
+
         // ------------------------------------------------------------------ rev lights
 
         private UIElement BuildRevLights()

@@ -208,11 +208,12 @@ namespace WledForSimHub
         ///
         ///   1. impact lights        take the whole segment
         ///   2. pit limiter          takes the whole segment
-        ///   3. flag                 takes the whole segment
-        ///   4. one base             the first that applies of: rev lights, car tracker,
+        ///   3. start lights         take the whole segment
+        ///   4. flag                 takes the whole segment
+        ///   5. one base             the first that applies of: rev lights, car tracker,
         ///                           delta bar, gap bars, idle
-        ///   5. overlays on the base fuel, DRS / push-to-pass, ABS / TC (hidden by a flag)
-        ///   6. spotter              over the flag, base and overlays
+        ///   6. overlays on the base fuel, DRS / push-to-pass, ABS / TC (hidden by a flag)
+        ///   7. spotter              over the flag, base and overlays
         /// </summary>
         private byte[] DrawSegment(SegmentSettings segment, int length, Scene scene)
         {
@@ -227,6 +228,13 @@ namespace WledForSimHub
             if (scene.PitLimiter && segment.ShowPitLimiter)
             {
                 DrawLook(_settings.PitLimiter, scene.PitLimiterElapsedMs, scene.TempoMs, length, picture);
+                return picture;
+            }
+
+            if (scene.Start && segment.ShowStartLights)
+            {
+                if (scene.StartGo) Effects.Render(FlagEffect.Solid, 0, scene.TempoMs, length, Effects.Parse(_settings.StartLights.GoColor), Black, picture);
+                else Effects.RenderStartLights(scene.StartLit, scene.StartTotal, Effects.Parse(_settings.StartLights.Color), length, picture);
                 return picture;
             }
 
@@ -247,7 +255,7 @@ namespace WledForSimHub
             return drewSomething ? picture : null;
         }
 
-        /// <summary>Step 4: the first base that this segment shows and that has something to say.</summary>
+        /// <summary>Step 5: the first base that this segment shows and that has something to say.</summary>
         private bool DrawBase(SegmentSettings segment, int length, Scene scene, byte[] picture)
         {
             if (scene.Rev && segment.ShowRevLights)
@@ -278,7 +286,7 @@ namespace WledForSimHub
             return false;
         }
 
-        /// <summary>Step 5: the area overlays, later ones drawn over earlier ones.</summary>
+        /// <summary>Step 6: the area overlays, later ones drawn over earlier ones.</summary>
         private bool DrawOverlays(SegmentSettings segment, int length, Scene scene, byte[] picture)
         {
             bool drew = false;
@@ -306,7 +314,7 @@ namespace WledForSimHub
             return drew;
         }
 
-        /// <summary>Step 6: a car alongside, drawn even over a flag.</summary>
+        /// <summary>Step 7: a car alongside, drawn even over a flag.</summary>
         private bool DrawSpotter(SegmentSettings segment, int length, Scene scene, byte[] picture)
         {
             if (!segment.ShowSpotter) return false;

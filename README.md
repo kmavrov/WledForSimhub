@@ -30,6 +30,7 @@ for what each version added.
 |----|----|----|
 | [Flags](#flags) | Green, yellow, blue, white, orange, black and checkered, each with its own colours and effect | Flag state |
 | [Pit limiter](#pit-limiter) | A distinct effect while the limiter is on | Pit limiter state |
+| [Race start lights](#race-start-lights) | The start sequence, light by light, then green for go | Start lights |
 | [Impact lights](#impact-lights) | Blue lights flashing like an emergency vehicle after a crash or a hard hit | G-forces |
 | [Rev lights](#rev-lights) | A bar that grows with RPM and flashes at the shift point | RPM |
 | [ABS / traction control](#abs--traction-control) | A quick flash on part of the strip while they intervene | ABS / TC activity |
@@ -126,17 +127,18 @@ When several things apply to one segment at the same moment, they are layered in
 
 1. The **impact lights** take the whole segment.
 2. Otherwise the **pit limiter** takes the whole segment.
-3. Otherwise a **flag** takes the whole segment.
-4. Otherwise one **base** is drawn, the first of these that applies: rev lights, car tracker, delta bar, gap
+3. Otherwise the **race start lights** take the whole segment.
+4. Otherwise a **flag** takes the whole segment.
+5. Otherwise one **base** is drawn, the first of these that applies: rev lights, car tracker, delta bar, gap
    bars, idle.
-5. On top of the base, each over its own area: fuel warning, DRS / push-to-pass, ABS / TC.
-6. The **spotter** is drawn last, over flags, the base and its overlays, but not over the impact lights or
+6. On top of the base, each over its own area: fuel warning, DRS / push-to-pass, ABS / TC.
+7. The **spotter** is drawn last, over flags, the base and its overlays, but not over the impact lights or
    the pit limiter.
 
 The bases each want a whole segment, so give them separate segments. A typical layout is one strip with rev
 lights in the middle and flags on a short segment at each end.
 
-Features in step 5 and 6 cover an **area** of the segment:
+Features in step 6 and 7 cover an **area** of the segment:
 
 | Area | Covers |
 |----|----|
@@ -194,6 +196,24 @@ and has its own colours and effect.
 
 One colour pair and effect, shown while the pit limiter is on. The default is magenta alternating halves; no
 flag uses magenta, so it cannot be mistaken for one.
+
+### Race start lights
+
+Mirrors the game's start lights. The segment is divided into one block per light, with a dark LED between
+blocks when there is room, and the blocks come on as the lights do. When the lights go out, the whole segment
+shows the go colour for a moment and then returns to what it normally shows.
+
+| Setting | Default | Meaning |
+|----|----|----|
+| Lights | Red | Colour of a light that is on |
+| Go | Green | Colour of the whole segment when the race starts |
+| Show the go colour for | 2 seconds | 0 leaves it out |
+
+- The number of lights is the game's. Five are assumed when the game does not say.
+- The go colour only appears right after the lights were seen coming on, so joining a running race or
+  coming back from a pause does not show it.
+- During the start it takes over from flags, rev lights and everything below them on the segment. Only the
+  impact lights and the pit limiter come first.
 
 ### Impact lights
 

@@ -91,6 +91,21 @@ namespace WledForSimHub
         public int HoldSeconds = 3;
     }
 
+    /// <summary>
+    /// Race start lights: the start sequence of the game mirrored on a segment, one
+    /// block per light, then the whole segment in the "go" colour for a moment.
+    /// </summary>
+    public class StartLightSettings
+    {
+        public bool Enabled = true;
+        /// <summary>Colour of a light that is on.</summary>
+        public string Color = "#FF0000";
+        /// <summary>Colour of the whole segment once the race is started.</summary>
+        public string GoColor = "#00FF00";
+        /// <summary>How long the "go" colour is shown, 0 = not at all.</summary>
+        public int GoSeconds = 2;
+    }
+
     public class RevLightSettings
     {
         /// <summary>RPM, as a percentage of the redline, where the first LED lights.</summary>

@@ -59,6 +59,8 @@ namespace WledForSimHub
 
         // ---- Features that draw a picture of their own
 
+        public StartLightSettings StartLights;
+
         public RevLightSettings RevLights;
 
         public TrackerSettings Tracker;
@@ -224,9 +226,14 @@ namespace WledForSimHub
             FuelWarningLaps = Numbers.Clamp(FuelWarningLaps, 0, 100);
         }
 
-        /// <summary>The features that draw their own picture: rev lights, car tracker, delta and gap bars.</summary>
+        /// <summary>The features that draw their own picture: start lights, rev lights, car tracker, delta and gap bars.</summary>
         private void NormalizeDisplays()
         {
+            if (StartLights == null) StartLights = new StartLightSettings();
+            if (StartLights.Color == null) StartLights.Color = "#FF0000";
+            if (StartLights.GoColor == null) StartLights.GoColor = "#00FF00";
+            StartLights.GoSeconds = Numbers.Clamp(StartLights.GoSeconds, 0, 30);
+
             if (RevLights == null) RevLights = new RevLightSettings();
             RevLights.StartPercent = Numbers.Clamp(RevLights.StartPercent, 0, 98);
             RevLights.ShiftPercent = Numbers.Clamp(RevLights.ShiftPercent, RevLights.StartPercent + 1, 100);

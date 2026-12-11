@@ -46,6 +46,7 @@ namespace WledForSimHub
             t.SpotterRightDistance = Numbers.FiniteOr(d.SpotterCarRightDistance, 0);
 
             t.GForce = ReadGForce(d);
+            ReadStartLights(d, t);
 
             ReadRevs(d, t);
             ReadDelta(d, settings.Delta.UseAllTimeBest, t);
@@ -74,6 +75,31 @@ namespace WledForSimHub
             // Zero or missing means the game gives no estimate yet, not an empty tank.
             double? remaining = d.EstimatedFuelRemaingLaps;
             return remaining.HasValue && remaining.Value > 0 && remaining.Value <= warningLaps;
+        }
+
+        /// <summary>More than this is not a start gantry; it guards against a nonsense count.</summary>
+        private const int MaxStartLights = 20;
+
+        private static void ReadStartLights(StatusDataBase d, Telemetry t)
+        {
+            int total = d.StartLightsTotal > 0 ? Math.Min(d.StartLightsTotal, MaxStartLights) : Telemetry.DefaultStartLights;
+            switch (d.StartLightsState)
+            {
+                case StartLightsState.Building:
+                    t.StartPhase = StartPhase.Lights;
+                    t.StartTotal = total;
+                    t.StartLit = Numbers.Clamp(d.StartLightsPosition, 0, total);
+                    break;
+                case StartLightsState.Set:
+                    t.StartPhase = StartPhase.Lights;
+                    t.StartTotal = total;
+                    t.StartLit = total;
+                    break;
+                case StartLightsState.Go:
+                    t.StartPhase = StartPhase.Go;
+                    break;
+                // Inactive, Ready and Unavailable: nothing to show.
+            }
         }
 
         private const double MetresPerSecondSquaredPerG = 9.80665;

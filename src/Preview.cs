@@ -28,7 +28,8 @@ namespace WledForSimHub
         DrsAvailable = 13,
         DrsActive = 14,
         PushToPass = 15,
-        Impact = 16
+        Impact = 16,
+        StartLights = 17
     }
 
     /// <summary>
@@ -124,6 +125,7 @@ namespace WledForSimHub
                 case TestKind.SpotterRight: return Feature.Spotter;
                 case TestKind.Idle: return Feature.Idle;
                 case TestKind.Impact: return Feature.Impact;
+                case TestKind.StartLights: return Feature.StartLights;
                 case TestKind.Fuel: return Feature.Fuel;
                 case TestKind.Delta: return Feature.Delta;
                 case TestKind.Gap: return Feature.Gap;
@@ -135,6 +137,20 @@ namespace WledForSimHub
         }
 
         // ------------------------------------------------------------------ made-up data
+
+        /// <summary>
+        /// Start lights: five lights come on one by one over the first half of the test,
+        /// stay on for a moment, then go out for "go".
+        /// </summary>
+        public static StartPhase StartLights(int elapsedMs, int durationMs, out int lit, out int total)
+        {
+            total = Telemetry.DefaultStartLights;
+            int stepMs = Math.Max(1, durationMs / 10);
+            int step = elapsedMs / stepMs;
+            lit = Math.Min(total, step + 1);
+            // Steps 0 to 4 light the lights, steps 5 and 6 hold them, the rest is "go".
+            return step < 7 ? StartPhase.Lights : StartPhase.Go;
+        }
 
         /// <summary>Rev lights: sweep from just below the first LED up to the shift point, then hold it.</summary>
         public static double RevRatio(RevLightSettings rev, int elapsedMs, int durationMs)

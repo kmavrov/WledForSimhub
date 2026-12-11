@@ -26,6 +26,8 @@ namespace WledForSimHub
     public partial class SettingsControl : UserControl
     {
         private const int TestDurationMs = 4000;
+        /// <summary>Width of the label that starts a feature's row: wide enough for the longest, "Traction control".</summary>
+        private const double LabelColumnWidth = 140;
         /// <summary>Space between two buttons that sit next to each other.</summary>
         private const double ButtonGap = 8;
 
@@ -56,6 +58,7 @@ namespace WledForSimHub
             root.Children.Add(Section("FLAGS", BuildFlags()));
             root.Children.Add(Section("PIT LIMITER", BuildPitLimiter()));
             root.Children.Add(Section("IMPACT LIGHTS", BuildImpact()));
+            root.Children.Add(Section("RACE START LIGHTS", BuildStartLights()));
             root.Children.Add(Section("REV LIGHTS", BuildRevLights()));
             root.Children.Add(Section("ABS / TRACTION CONTROL", BuildAssists()));
             root.Children.Add(Section("SPOTTER", BuildSpotter()));
@@ -231,6 +234,8 @@ namespace WledForSimHub
                 "Show the pit limiter effect on this segment. It takes over from everything else here."),
             new ShowsChoice(Feature.Impact, "Impact",
                 "Flash this segment after a hard hit. It takes over from everything else here, the pit limiter included."),
+            new ShowsChoice(Feature.StartLights, "Start lights",
+                "Show the race start lights on this segment. During the start they take over from flags, rev lights and everything below them here."),
             new ShowsChoice(Feature.Assists, "ABS / TC",
                 "Show ABS and traction control on this segment, on top of rev lights if it shows those. Hidden while a flag or the pit limiter is shown here."),
             new ShowsChoice(Feature.Spotter, "Spotter",
@@ -436,8 +441,7 @@ namespace WledForSimHub
 
             CheckBox on = new CheckBox();
             on.Content = label;
-            // Wide enough for the longest label, "Traction control", so the colour picker never covers it.
-            on.Width = 140;
+            on.Width = LabelColumnWidth;
             on.VerticalAlignment = VerticalAlignment.Center;
             on.IsChecked = fs.Enabled;
             RoutedEventHandler toggle = delegate

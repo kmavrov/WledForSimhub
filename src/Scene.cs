@@ -32,6 +32,13 @@ namespace WledForSimHub
         public bool PitLimiter;
         public int PitLimiterElapsedMs;
 
+        /// <summary>The race start is on show: lights coming on, or the "go" colour.</summary>
+        public bool Start;
+        /// <summary>The race is started: draw the "go" colour instead of the lights.</summary>
+        public bool StartGo;
+        public int StartLit;
+        public int StartTotal;
+
         /// <summary>The impact lights are on: a hard hit happened and its hold time is still running.</summary>
         public bool Impact;
         public int ImpactElapsedMs;
@@ -97,6 +104,12 @@ namespace WledForSimHub
         private int _pitLimiterSince;
 
         private readonly HeldSignal _impact = new HeldSignal();
+
+        // "Go" is only shown when the lights were seen coming on first, and then only for a while.
+        private bool _startArmed;
+        private bool _startWasGo;
+        private int _startGoSince;
+        private bool _startGoRunning;
         private readonly HeldSignal _abs = new HeldSignal();
         private readonly HeldSignal _tc = new HeldSignal();
         private readonly HeldSignal _spotterLeft = new HeldSignal();
@@ -126,6 +139,7 @@ namespace WledForSimHub
             BuildFlag(scene, now, test, live, telemetry);
             BuildPitLimiter(scene, now, test, live, telemetry);
             BuildImpact(scene, now, test, live, telemetry);
+            BuildStartLights(scene, now, test, live, telemetry);
             BuildAssists(scene, now, test, live, telemetry);
             BuildSpotter(scene, now, test, live, telemetry);
             BuildLastingStates(scene, test, live, telemetry);
@@ -190,6 +204,47 @@ namespace WledForSimHub
             bool hit = live && impact.Enabled && telemetry.GForce >= impact.ThresholdTenths / 10.0;
             scene.Impact = _impact.Update(now, testing || hit, testing, impact.HoldSeconds * 1000);
             scene.ImpactElapsedMs = now - _impact.Since;
+        }
+
+        private void BuildStartLights(Scene scene, int now, TestKind test, bool live, Telemetry telemetry)
+        {
+            StartLightSettings start = _settings.StartLights;
+            StartPhase phase = StartPhase.None;
+            int lit = 0, total = 0;
+            if (test == TestKind.StartLights)
+            {
+                phase = Preview.StartLights(_preview.ElapsedMs(now), _preview.DurationMs, out lit, out total);
+            }
+            else if (live && start.Enabled)
+            {
+                phase = telemetry.StartPhase;
+                lit = telemetry.StartLit;
+                total = telemetry.StartTotal;
+            }
+
+            // Games keep reporting "go" long after the start, and report it again after a
+            // pause. So it is shown once, for a while, and only right after the lights.
+            if (phase == StartPhase.Lights) _startArmed = true;
+            bool go = phase == StartPhase.Go;
+            if (go && !_startWasGo)
+            {
+                _startGoRunning = _startArmed;
+                _startGoSince = now;
+                _startArmed = false;
+            }
+            _startWasGo = go;
+
+            if (go)
+            {
+                scene.StartGo = _startGoRunning && now - _startGoSince < start.GoSeconds * 1000;
+                scene.Start = scene.StartGo;
+            }
+            else if (phase == StartPhase.Lights && lit > 0 && total > 0)
+            {
+                scene.Start = true;
+                scene.StartLit = lit;
+                scene.StartTotal = total;
+            }
         }
 
         private void BuildAssists(Scene scene, int now, TestKind test, bool live, Telemetry telemetry)

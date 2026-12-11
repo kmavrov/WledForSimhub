@@ -17,6 +17,7 @@ namespace WledForSimHub.Tests
         {
             BasicEffects();
             RevLights();
+            StartLights();
             Overlays();
             Tracker();
             TrackerLimits();
@@ -32,6 +33,26 @@ namespace WledForSimHub.Tests
             byte[] frame = new byte[24 * 3];
             Effects.Render(effect, elapsedMs, 350, 24, White, Blue, frame);
             return Picture.Of(frame, "FFFFFF=A", "0000C8=B");
+        }
+
+        private static void StartLights()
+        {
+            Check.Group("Effects: race start lights (20 LEDs, five lights)");
+            byte[] red = { 255, 0, 0 };
+            byte[] frame = new byte[20 * 3];
+            Effects.RenderStartLights(1, 5, red, 20, frame);
+            Check.Equal("one light: the first block, with a gap after it", "RRR.................", Picture.Of(frame, "FF0000=R"));
+            Effects.RenderStartLights(3, 5, red, 20, frame);
+            Check.Equal("three lights", "RRR.RRR.RRR.........", Picture.Of(frame, "FF0000=R"));
+            Effects.RenderStartLights(5, 5, red, 20, frame);
+            Check.Equal("all five: the last block runs to the end", "RRR.RRR.RRR.RRR.RRRR", Picture.Of(frame, "FF0000=R"));
+            Effects.RenderStartLights(9, 5, red, 20, frame);
+            Check.Equal("more lit than there are: all five", "RRR.RRR.RRR.RRR.RRRR", Picture.Of(frame, "FF0000=R"));
+            frame = new byte[5 * 3];
+            Effects.RenderStartLights(2, 5, red, 5, frame);
+            Check.Equal("one LED per light: no room for gaps", "RR...", Picture.Of(frame, "FF0000=R"));
+            Effects.RenderStartLights(2, 0, red, 5, frame);
+            Check.Equal("no lights at all: dark", ".....", Picture.Of(frame, "FF0000=R"));
         }
 
         private static void BasicEffects()
