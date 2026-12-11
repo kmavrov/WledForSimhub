@@ -429,7 +429,8 @@ namespace WledForSimHub
             range.Children.Add(Toggle("Reverse", "Draw this segment from its far end towards its first LED", segment.Reverse,
                 delegate(bool v) { segment.Reverse = v; }));
 
-            SHButtonSecondary identify = Button("Identify", "Run a white chase on this segment only for a few seconds. The chase runs in the segment's drawing direction.");
+            SHButtonSecondary identify = Button("Identify", "Run a white chase on this segment only for a few seconds. The chase runs in the segment's drawing direction. "
+                + "A matrix shows a green top row, a red left column and a white top left corner instead");
             identify.Click += delegate { _plugin.Identify(device, segment, IdentifyDurationMs); };
             range.Children.Add(identify);
 
@@ -449,6 +450,8 @@ namespace WledForSimHub
                 range.Children.Add(remove);
             }
 
+            block.Children.Add(MatrixRow(segment));
+
             StackPanel shows = Row(4);
             block.Children.Add(shows);
             TextBlock showsLabel = Label("Shows", 0);
@@ -462,5 +465,57 @@ namespace WledForSimHub
             }
             return block;
         }
+
+        /// <summary>The line that turns a segment into a matrix and says how the panel is wired.</summary>
+        private UIElement MatrixRow(SegmentSettings segment)
+        {
+            StackPanel row = Row(4);
+            TextBlock label = Label("Matrix", 0);
+            label.Opacity = 0.7;
+            row.Children.Add(label);
+            SmallNumber(row, "Columns", "Width of the LED matrix. Leave columns and rows at 0 for a strip. "
+                + "The segment needs at least columns x rows LEDs, or it is treated as a strip",
+                delegate { return segment.MatrixWidth; }, 0, Matrix.MaxSide, delegate(int v) { segment.MatrixWidth = v; });
+            SmallNumber(row, "Rows", "Height of the LED matrix. Leave columns and rows at 0 for a strip",
+                delegate { return segment.MatrixHeight; }, 0, Matrix.MaxSide, delegate(int v) { segment.MatrixHeight = v; });
+            foreach (WiringChoice choice in WiringChoices)
+            {
+                WiringChoice wiring = choice; // a copy for the delegate below to capture
+                row.Children.Add(Toggle(wiring.Label, wiring.ToolTip, wiring.Get(segment), delegate(bool v) { wiring.Set(segment, v); }));
+            }
+            return row;
+        }
+
+        /// <summary>One wiring option of a matrix, as shown in its row.</summary>
+        private sealed class WiringChoice
+        {
+            public readonly string Label;
+            public readonly string ToolTip;
+            public readonly Func<SegmentSettings, bool> Get;
+            public readonly Action<SegmentSettings, bool> Set;
+
+            public WiringChoice(string label, string toolTip, Func<SegmentSettings, bool> get, Action<SegmentSettings, bool> set)
+            {
+                Label = label;
+                ToolTip = toolTip;
+                Get = get;
+                Set = set;
+            }
+        }
+
+        private const string WiringNote = " Leave the wiring options unticked when the panel is set up in WLED's own 2D configuration. "
+            + "Identify shows whether they are right: green on top, red on the left";
+
+        private static readonly WiringChoice[] WiringChoices =
+        {
+            new WiringChoice("From right", "The panel's first LED is on its right side." + WiringNote,
+                delegate(SegmentSettings s) { return s.MatrixFromRight; }, delegate(SegmentSettings s, bool v) { s.MatrixFromRight = v; }),
+            new WiringChoice("From bottom", "The panel's first LED is at its bottom." + WiringNote,
+                delegate(SegmentSettings s) { return s.MatrixFromBottom; }, delegate(SegmentSettings s, bool v) { s.MatrixFromBottom = v; }),
+            new WiringChoice("In columns", "The LEDs run up and down the panel instead of across it." + WiringNote,
+                delegate(SegmentSettings s) { return s.MatrixColumns; }, delegate(SegmentSettings s, bool v) { s.MatrixColumns = v; }),
+            new WiringChoice("Zig-zag", "Every second row (or column) runs the other way." + WiringNote,
+                delegate(SegmentSettings s) { return s.MatrixZigZag; }, delegate(SegmentSettings s, bool v) { s.MatrixZigZag = v; })
+        };
     }
 }

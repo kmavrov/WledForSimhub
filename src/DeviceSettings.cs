@@ -32,7 +32,10 @@ namespace WledForSimHub
         Pedals,
         WheelSlip,
         GBall,
-        Speed
+        Speed,
+        Gear,
+        Tyres,
+        Damage
     }
 
     /// <summary>
@@ -50,6 +53,21 @@ namespace WledForSimHub
         public bool Reverse = false;
         /// <summary>Scales this segment on top of the master and device brightness.</summary>
         public int BrightnessPercent = 100;
+
+        /// <summary>Columns of the grid when the segment is a matrix; 0 for a line.</summary>
+        public int MatrixWidth = 0;
+        /// <summary>Rows of the grid when the segment is a matrix; 0 for a line.</summary>
+        public int MatrixHeight = 0;
+        // How the panel is wired. All false is the order WLED presents for a panel set up
+        // in its own 2D configuration: the first LED top left, rows left to right.
+        /// <summary>The first LED is on the right.</summary>
+        public bool MatrixFromRight = false;
+        /// <summary>The first LED is at the bottom.</summary>
+        public bool MatrixFromBottom = false;
+        /// <summary>The LEDs run along columns instead of rows.</summary>
+        public bool MatrixColumns = false;
+        /// <summary>Every second row (or column) runs the other way.</summary>
+        public bool MatrixZigZag = false;
 
         // What this segment shows. Impact lights and the pit limiter take it over completely; otherwise a
         // flag, or rev lights / car tracker with ABS / TC on top; the spotter goes over all.
@@ -85,6 +103,12 @@ namespace WledForSimHub
         public bool ShowGBall = false;
         /// <summary>Speed glow.</summary>
         public bool ShowSpeed = false;
+        /// <summary>Gear indicator, on a matrix.</summary>
+        public bool ShowGear = false;
+        /// <summary>Tyre wear, on a matrix.</summary>
+        public bool ShowTyres = false;
+        /// <summary>Damage, on a matrix.</summary>
+        public bool ShowDamage = false;
 
         /// <summary>Whether this segment has the given feature ticked.</summary>
         public bool Shows(Feature feature)
@@ -136,12 +160,25 @@ namespace WledForSimHub
             { Feature.Pedals, new Tick(delegate(SegmentSettings s) { return s.ShowPedals; }, delegate(SegmentSettings s, bool on) { s.ShowPedals = on; }) },
             { Feature.WheelSlip, new Tick(delegate(SegmentSettings s) { return s.ShowWheelSlip; }, delegate(SegmentSettings s, bool on) { s.ShowWheelSlip = on; }) },
             { Feature.GBall, new Tick(delegate(SegmentSettings s) { return s.ShowGBall; }, delegate(SegmentSettings s, bool on) { s.ShowGBall = on; }) },
-            { Feature.Speed, new Tick(delegate(SegmentSettings s) { return s.ShowSpeed; }, delegate(SegmentSettings s, bool on) { s.ShowSpeed = on; }) }
+            { Feature.Speed, new Tick(delegate(SegmentSettings s) { return s.ShowSpeed; }, delegate(SegmentSettings s, bool on) { s.ShowSpeed = on; }) },
+            { Feature.Gear, new Tick(delegate(SegmentSettings s) { return s.ShowGear; }, delegate(SegmentSettings s, bool on) { s.ShowGear = on; }) },
+            { Feature.Tyres, new Tick(delegate(SegmentSettings s) { return s.ShowTyres; }, delegate(SegmentSettings s, bool on) { s.ShowTyres = on; }) },
+            { Feature.Damage, new Tick(delegate(SegmentSettings s) { return s.ShowDamage; }, delegate(SegmentSettings s, bool on) { s.ShowDamage = on; }) }
         };
 
         public SegmentSettings Clone()
         {
             return (SegmentSettings)MemberwiseClone();
+        }
+
+        /// <summary>
+        /// The segment is a grid that fits in its LEDs. A grid that does not fit is
+        /// treated as a line, so that a wrong number never writes outside the segment.
+        /// </summary>
+        /// <param name="length">The segment's LED count, from GetRange.</param>
+        public bool IsMatrix(int length)
+        {
+            return MatrixWidth > 0 && MatrixHeight > 0 && MatrixWidth * MatrixHeight <= length;
         }
 
         /// <summary>Resolves the segment against a strip of the given length.</summary>

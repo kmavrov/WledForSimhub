@@ -45,6 +45,11 @@ namespace WledForSimHub
             t.SpotterRight = d.SpotterCarRight != 0;
             t.SpotterLeftDistance = Numbers.FiniteOr(d.SpotterCarLeftDistance, 0);
             t.SpotterRightDistance = Numbers.FiniteOr(d.SpotterCarRightDistance, 0);
+            t.SpotterLeftAngle = Numbers.FiniteOr(d.SpotterCarLeftAngle, 0);
+            t.SpotterRightAngle = Numbers.FiniteOr(d.SpotterCarRightAngle, 0);
+            t.Gear = string.IsNullOrWhiteSpace(d.Gear) ? null : d.Gear.Trim();
+            t.TyresRemaining = ReadTyres(d);
+            t.Damage = DamageFraction(d.CarDamagesMax);
 
             t.GForce = ReadGForce(d);
             t.Throttle = PedalFraction(d.Throttle);
@@ -200,6 +205,26 @@ namespace WledForSimHub
             }
             // Otherwise SimHub's own figure, which it works out from the change in speed.
             return Math.Abs(Numbers.FiniteOr(d.GlobalAccelerationG, 0));
+        }
+
+        /// <summary>Tread left on the four tyres in percent, or null when the game reports nothing for any of them.</summary>
+        private static double[] ReadTyres(StatusDataBase d)
+        {
+            double[] remaining = { d.TyreWearFrontLeft, d.TyreWearFrontRight, d.TyreWearRearLeft, d.TyreWearRearRight };
+            bool reported = false;
+            for (int i = 0; i < remaining.Length; i++)
+            {
+                remaining[i] = Numbers.Clamp(Numbers.FiniteOr(remaining[i], 0), 0, 100);
+                reported |= remaining[i] > 0;
+            }
+            return reported ? remaining : null;
+        }
+
+        /// <summary>Damage as 0 to 1. Games report it either that way or in percent, so anything above 1 is taken as percent.</summary>
+        private static double DamageFraction(double damage)
+        {
+            double value = Math.Max(0, Numbers.FiniteOr(damage, 0));
+            return Numbers.Clamp01(value > 1 ? value / 100 : value);
         }
 
         private static void ReadRevs(StatusDataBase d, Telemetry t)

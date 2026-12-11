@@ -12,6 +12,7 @@
 // lists). Nothing on the data thread waits for the network.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Windows;
@@ -48,6 +49,11 @@ namespace WledForSimHub
         /// <summary>Finds and installs newer versions of the plugin. Set in Init.</summary>
         public Updater Updater;
 
+        /// <summary>The optional debug log. Off at every start. Set in Init.</summary>
+        public DebugLog Log;
+        /// <summary>The last error on SimHub's data thread, waiting for the render thread to write it down.</summary>
+        private volatile Exception _dataError;
+
         public PluginManager PluginManager { get; set; }
 
         // ------------------------------------------------------------------ SimHub plugin interface
@@ -73,8 +79,11 @@ namespace WledForSimHub
             Updater = new Updater(typeof(WledPlugin).Assembly.GetName().Version, PluginPath);
             if (Settings.CheckForUpdates) Updater.CheckInBackground();
 
+            Log = new DebugLog(Path.Combine(SimHubFolder, "Logs"));
             _sender = new WledSender();
             _renderer = new Renderer(Settings, SettingsLock, _sender);
+            _renderer.Log = Log;
+            Updater.Changed += delegate { Log.Write("update: " + Updater.State + (Updater.Problem != null ? ", " + Updater.Problem : "")); };
 
             this.AttachDelegate("ActiveFlag", () => _renderer.ShownFlag.ToString());
             this.AttachDelegate("ActiveProfile", () => Settings.ActiveProfile);
@@ -99,10 +108,12 @@ namespace WledForSimHub
             {
                 _renderer.Telemetry = TelemetryReader.Read(ref data, Settings, _renderer.WantsTrack, _renderer.WantsGaps);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 // Never let a telemetry oddity reach SimHub. The previous frame stays in
-                // use and goes stale by itself if this keeps happening.
+                // use and goes stale by itself if this keeps happening. The render thread
+                // writes it to the debug log: this thread must not touch a file.
+                _dataError = ex;
             }
         }
 
@@ -134,22 +145,67 @@ namespace WledForSimHub
 
         private void RenderLoop()
         {
-            string lastGameAndCar = null;
+            string lastGameAndCar = null, lastDataError = null;
             while (_running)
             {
                 try
                 {
                     FollowGameAndCar(ref lastGameAndCar);
                     _renderer.Tick(Environment.TickCount);
+                    LogDataError(ref lastDataError);
                 }
                 catch (Exception ex)
                 {
                     SimHub.Logging.Current.Error("WLED for SimHub: render error", ex);
+                    Log.Error("drawing", ex);
                     Thread.Sleep(1000);
                 }
                 Thread.Sleep(TickPauseMs);
             }
             _renderer.ReleaseAll();
+        }
+
+        /// <summary>Writes an error from the data thread to the debug log, once for as long as it stays the same.</summary>
+        private void LogDataError(ref string lastDataError)
+        {
+            Exception error = _dataError;
+            if (error == null || !Log.Enabled) return;
+            _dataError = null;
+            if (error.Message == lastDataError) return;
+            lastDataError = error.Message;
+            Log.Error("reading the game's data", error);
+        }
+
+        /// <summary>
+        /// Switches the debug log on or off. Switching it on starts it with what a
+        /// reader needs first: the versions and the setup.
+        /// </summary>
+        public void SetDebugLog(bool on)
+        {
+            Log.Enabled = on;
+            if (!on) return;
+            foreach (string line in ReportHeader())
+            {
+                Log.Write(line);
+            }
+        }
+
+        /// <summary>The text to paste when reporting a problem: versions, setup, and the last lines of the debug log.</summary>
+        public string DebugReport()
+        {
+            return string.Join(Environment.NewLine, ReportHeader()) + Environment.NewLine + Environment.NewLine + Log.Tail(DebugLog.ReportLines);
+        }
+
+        private List<string> ReportHeader()
+        {
+            List<string> lines = new List<string>();
+            lines.Add("WLED for SimHub " + Version + ", SimHub " + typeof(PluginManager).Assembly.GetName().Version + ", " + Environment.OSVersion);
+            lock (SettingsLock)
+            {
+                Log.Hide(Settings.Devices.ConvertAll(device => device.Host));
+                lines.AddRange(DebugLog.Setup(Settings));
+            }
+            return lines;
         }
 
         /// <summary>
@@ -258,6 +314,7 @@ namespace WledForSimHub
             catch (Exception ex)
             {
                 SimHub.Logging.Current.Error("WLED for SimHub: could not save settings", ex);
+                Log.Error("saving the settings", ex);
             }
         }
 
@@ -271,6 +328,7 @@ namespace WledForSimHub
             }
             if (!changed) return;
 
+            Log.Write("profile switched");
             SaveSettings();
             Action handler = ProfileChanged;
             if (handler != null) handler();
@@ -280,6 +338,7 @@ namespace WledForSimHub
         /// <param name="flag">Which flag, when <paramref name="kind"/> is TestKind.Flag.</param>
         public void Test(TestKind kind, TrackFlag flag, int durationMs)
         {
+            Log.Write("test: " + kind + (kind == TestKind.Flag ? " " + flag : ""));
             _renderer.Preview.Start(kind, flag, durationMs, Environment.TickCount);
         }
 
@@ -287,6 +346,7 @@ namespace WledForSimHub
         /// <param name="segment">Segment to animate, or null for the whole strip.</param>
         public void Identify(WledDeviceSettings device, SegmentSettings segment, int durationMs)
         {
+            Log.Write("identify: " + (segment == null ? "a whole strip" : "one segment"));
             _renderer.Preview.Identify(device, segment, durationMs, Environment.TickCount);
         }
 

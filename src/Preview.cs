@@ -37,7 +37,10 @@ namespace WledForSimHub
         WheelLock = 22,
         WheelSpin = 23,
         GBall = 24,
-        Speed = 25
+        Speed = 25,
+        Gear = 26,
+        Tyres = 27,
+        Damage = 28
     }
 
     /// <summary>
@@ -142,6 +145,9 @@ namespace WledForSimHub
                 case TestKind.WheelSpin: return Feature.WheelSlip;
                 case TestKind.GBall: return Feature.GBall;
                 case TestKind.Speed: return Feature.Speed;
+                case TestKind.Gear: return Feature.Gear;
+                case TestKind.Tyres: return Feature.Tyres;
+                case TestKind.Damage: return Feature.Damage;
                 case TestKind.Fuel: return Feature.Fuel;
                 case TestKind.Delta: return Feature.Delta;
                 case TestKind.Gap: return Feature.Gap;
@@ -190,6 +196,24 @@ namespace WledForSimHub
         public static double LateralG(BallSettings ball, double progress)
         {
             return Math.Sin(progress * 4 * Math.PI) * ball.FullScaleTenths / 10.0;
+        }
+
+        private const int TestGears = 6;
+
+        /// <summary>Gear indicator: up through six gears, revving to the shift point in each.</summary>
+        public static string Gear(RevLightSettings rev, double progress, out double revRatio)
+        {
+            double gears = Math.Min(progress, 0.999) * TestGears;
+            int gear = (int)gears;
+            double start = rev.StartPercent / 100.0, shift = rev.ShiftPercent / 100.0 + 0.02;
+            revRatio = start + (shift - start) * (gears - gear) * 1.2;
+            return (gear + 1).ToString();
+        }
+
+        /// <summary>Tyre wear: the four tyres wear at different speeds, the rear right not at all.</summary>
+        public static double[] Tyres(double progress)
+        {
+            return new[] { 100 - 80 * progress, 100 - 50 * progress, 100 - 25 * progress, 100 };
         }
 
         /// <summary>Speed glow: from standstill to the top speed.</summary>

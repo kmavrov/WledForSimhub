@@ -114,6 +114,24 @@ namespace WledForSimHub.Tests
             Check.That("pedals as fractions, and the speed", t.Driving && Near(t.Throttle, 0.8) && t.Brake == 0 && t.SpeedKmh == 120);
             Check.That("under power, two wheels a third faster than the others: wheelspin, not a lock", t.WheelSpin && !t.WheelLock);
 
+            t = TelemetryReader.Read(ref data, settings, false, false);
+            Check.That("no gear, tyres or damage from a game that reports none", t.Gear == null && t.TyresRemaining == null && t.Damage == 0);
+            Set(frame, "Gear", " 4 ");
+            Set(frame, "TyreWearFrontLeft", 92.0);
+            Set(frame, "TyreWearFrontRight", 250.0);
+            Set(frame, "TyreWearRearLeft", double.NaN);
+            Set(frame, "TyreWearRearRight", 60.0);
+            Set(frame, "CarDamagesMax", 35.0);
+            Set(frame, "SpotterCarLeftAngle", 45.0);
+            t = TelemetryReader.Read(ref data, settings, false, false);
+            Check.That("the gear, without the spaces around it", t.Gear == "4");
+            Check.That("tyre tread in percent, kept between 0 and 100",
+                t.TyresRemaining[0] == 92 && t.TyresRemaining[1] == 100 && t.TyresRemaining[2] == 0 && t.TyresRemaining[3] == 60);
+            Check.That("damage above 1 is taken as percent", Near(t.Damage, 0.35));
+            Set(frame, "CarDamagesMax", 0.5);
+            t = TelemetryReader.Read(ref data, settings, false, false);
+            Check.That("damage up to 1 is taken as it is, and the spotter's angle comes along", Near(t.Damage, 0.5) && t.SpotterLeftAngle == 45);
+
             Set(frame, "Throttle", 0.0);
             Set(frame, "Brake", 60.0);
             Set(feedback, "WheelSpeed", new[] { 30.0, 10.0, 30.0, 30.0 });

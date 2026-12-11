@@ -21,6 +21,7 @@ for what each version added.
 - [SimHub properties](#simhub-properties)
 - [How it talks to WLED](#how-it-talks-to-wled)
 - [Troubleshooting](#troubleshooting)
+- [Reporting a problem](#reporting-a-problem)
 - [Building from source](#building-from-source)
 - [Development](#development): how the code is organised, tests, versioning, changelog
 - [Licence](#licence)
@@ -47,6 +48,8 @@ for what each version added.
 | [Wheel lock / wheelspin](#wheel-lock--wheelspin) | A flash when a wheel locks under braking or spins under power | Wheel speeds |
 | [G-force ball](#g-force-ball) | A dot that moves with the sideways G-force | Accelerations |
 | [Speed glow](#speed-glow) | The segment changes colour with speed | Speed |
+| [Gear indicator](#gear-indicator) | On a matrix: the gear, with the rev lights as a bar above it | Gear, RPM |
+| [Tyres and damage](#tyres-and-damage) | On a matrix: the car from above, tyres coloured by wear and the body by damage | Tyre wear, damage |
 | [Idle](#idle) | A resting look while the game runs and nothing else is showing | Nothing |
 
 Around those:
@@ -137,6 +140,7 @@ device starts with one segment covering the whole strip.
 | First LED / Count | The range of LEDs, counting from 0. Count 0 means "to the end of the strip". |
 | Reverse | Draw from the far end. Everything described as "start" and "end" below follows it. |
 | Brightness % | Multiplied by the device brightness and the master brightness. |
+| Matrix | Columns and rows, when the segment is an LED matrix instead of a strip. See [Matrix segments](#matrix-segments). |
 | Shows | Which features this segment displays. |
 | Identify | A white chase on this segment only. |
 
@@ -147,6 +151,28 @@ device starts with one segment covering the whole strip.
 - The strip is handed back to WLED only when **none** of its segments has anything to show. While one segment is
   lit, the others are dark rather than running WLED's own effect. An [Idle](#idle) segment avoids the strip
   switching back and forth.
+
+### Matrix segments
+
+A segment can be an LED matrix: a panel of LEDs in columns and rows. Give it its size under **Matrix**, as
+**Columns** and **Rows**. Leave both at 0 for a strip.
+
+- The segment needs at least columns x rows LEDs. If it has fewer, it is treated as a strip. LEDs of the segment
+  beyond the grid stay dark.
+- A matrix shows every feature a strip shows. What a strip shows along its length, a matrix shows across its
+  width, with every column lit from top to bottom. **Reverse** mirrors it left to right.
+- Some things are drawn as real pictures on a matrix: the [gear indicator](#gear-indicator),
+  [tyres and damage](#tyres-and-damage), the [spotter](#spotter) as a view from above, and a checkered
+  [flag](#flags). The spotter view goes over everything; the gear or the car takes the place of the strip
+  displays (rev lights, bars and so on) when the segment has them ticked.
+- **Wiring.** If the panel is set up in WLED's own 2D configuration, leave the four wiring boxes unticked: WLED
+  then presents the panel row by row from the top left. Otherwise tick what matches the panel: **From right**
+  and **From bottom** say where its first LED is, **In columns** that the LEDs run up and down instead of
+  across, **Zig-zag** that every second row (or column) runs the other way.
+- **Identify** on a matrix shows a green top row, a red left column and a white top left corner. If the panel
+  shows anything else, the wiring boxes do not match it yet.
+
+One device can hold strips and matrices side by side, as separate segments.
 
 ### What a segment shows
 
@@ -223,6 +249,8 @@ and has its own colours and effect.
 - **Green** is shown for 5 seconds and then released, because many games report green for the whole session. Set
   the duration to 0 to keep it on for as long as the game reports it.
 - **Black** defaults to a white flash, since black light cannot be seen.
+- On a [matrix segment](#matrix-segments) a flag with the checkered effect is drawn as squares in both
+  directions, like the real flag.
 
 ### Pit limiter
 
@@ -308,6 +336,11 @@ swapped if the strip runs the other way.
   size as the car closes in, between two distances you set. The distance is whatever the game reports through
   SimHub, assumed to be metres; this has not been confirmed in a game yet. A game that reports no distance gets
   the full size.
+- On a [matrix segment](#matrix-segments) the spotter is a view from above instead: your car in the middle of
+  the panel, and the car alongside on its side, further up when it is ahead and further down when it is behind.
+  It takes the whole panel while a car is alongside. Where the other car sits is worked out from the distance
+  and angle the game reports, taking the angle as degrees with 0 straight ahead; this has not been confirmed in
+  a game yet. A game that reports neither shows the car level with yours.
 
 ### DRS / push-to-pass
 
@@ -417,6 +450,24 @@ segment if it moves the wrong way.
 The whole segment in a colour between two, by speed: blue standing still, red at 300 km/h by default. It is the
 last display before idle, so it suits a segment that shows nothing else.
 
+### Gear indicator
+
+For [matrix segments](#matrix-segments) with **Gear** ticked. The gear is drawn as large as the panel allows: a
+digit, R or N. Along the top runs a bar of rev lights, in the colours and with the start and shift points of the
+[rev lights](#rev-lights) section; at the shift point the bar flashes and the gear takes its shift colour, blue by
+default. The bar can be switched off. A panel needs at least 3 columns and 5 rows below the bar to show a gear.
+
+### Tyres and damage
+
+For [matrix segments](#matrix-segments). The panel shows the car from above:
+
+- With **Tyres** ticked, a tyre in each corner, from green when new to red when worn. By default a tyre is fully
+  red at 40% tread left. It reads the tyre wear SimHub reports, taking 100 as a new tyre.
+- With **Damage** ticked, the body between the tyres, from dim grey without damage to red for a wreck. It follows
+  the worst-hit part of the car. What counts as damage differs from game to game.
+
+The gear indicator takes their place on a segment that shows it too. None of this has been checked in a game yet.
+
 ### Idle
 
 The resting look of a segment while the game is running, paused or not, and it has nothing else to show: dim
@@ -435,6 +486,9 @@ effect between events.
 | Master brightness (%) | Multiplied by each device's and segment's own brightness. |
 
 The update line above these settings is described under [Updating](#updating).
+
+Every section of the page folds away with a click on its title, and opens again the same way. **Fold all
+sections** leaves only the titles, **Unfold all** opens everything. The page remembers what was folded.
 
 ABS / TC and the spotter have their own, faster tempo in the ABS / traction control section.
 
@@ -491,6 +545,24 @@ Tick Reverse on the segment, or swap the areas of the two sides.
 **On Linux, tests work but the game gives no data.**
 SimHub must be started through the linux-simracing-utils launcher, which also starts the telemetry bridge. The
 menu entry that the SimHub installer creates starts it under the system Wine without the bridge.
+
+## Reporting a problem
+
+Problems are reported as issues on the [project's GitHub page](https://github.com/kmavrov/WledForSimhub/issues).
+A debug report answers most of the first questions:
+
+1. On the plugin's page in SimHub, tick **Debug log**.
+2. Make the problem happen again.
+3. Press **Copy report** and paste it into the issue.
+
+- The debug log is off by default and switches itself off again whenever SimHub restarts.
+- While it is on, the plugin writes to `WledForSimHub.log` in SimHub's `Logs` folder: the versions, the devices
+  and segments with their sizes and what they show, which values the game reports, and what the plugin shows,
+  each only when it changes. **Open log folder** opens that folder.
+- Device addresses, device and segment names, and user folders are left out, since the report goes on a public
+  page. Read it through before posting all the same. The game and car names are in it.
+- The file is limited to about 2 MB; an older part is kept beside it as `WledForSimHub.old.log`.
+- The report is the top of that picture plus the last 300 lines of the log.
 
 ## Building from source
 

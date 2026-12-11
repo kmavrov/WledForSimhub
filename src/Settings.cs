@@ -47,6 +47,9 @@ namespace WledForSimHub
         /// <summary>Ask the public release list for a newer version each time SimHub starts.</summary>
         public bool CheckForUpdates = true;
 
+        /// <summary>Titles of the sections of the settings screen that are folded away.</summary>
+        public List<string> ClosedSections;
+
         // ---- Looks that take a whole segment
 
         public List<FlagSettings> Flags;
@@ -80,6 +83,12 @@ namespace WledForSimHub
         public BallSettings GBall;
 
         public SpeedSettings Speed;
+
+        // ---- Displays for matrix segments
+
+        public GearSettings Gear;
+        public TyreSettings Tyres;
+        public DamageSettings Damage;
 
         public RevLightSettings RevLights;
 
@@ -168,6 +177,19 @@ namespace WledForSimHub
         /// Called after every load and after edits that can push a value out of range.
         /// Calling it again changes nothing.
         /// </summary>
+        /// <summary>The section of the settings screen with this title is unfolded.</summary>
+        public bool IsSectionOpen(string title)
+        {
+            return !ClosedSections.Contains(title);
+        }
+
+        /// <summary>Remembers a section of the settings screen as unfolded or folded away.</summary>
+        public void SetSectionOpen(string title, bool open)
+        {
+            ClosedSections.Remove(title);
+            if (!open) ClosedSections.Add(title);
+        }
+
         public void Normalize()
         {
             NormalizeGeneral();
@@ -283,6 +305,10 @@ namespace WledForSimHub
 
             if (Speed == null) Speed = new SpeedSettings();
             Speed.TopSpeedKmh = Numbers.Clamp(Speed.TopSpeedKmh, 50, 500);
+            if (Gear == null) Gear = new GearSettings();
+            if (Tyres == null) Tyres = new TyreSettings();
+            Tyres.WornPercent = Numbers.Clamp(Tyres.WornPercent, 0, 99);
+            if (Damage == null) Damage = new DamageSettings();
 
             if (RevLights == null) RevLights = new RevLightSettings();
             RevLights.StartPercent = Numbers.Clamp(RevLights.StartPercent, 0, 98);
@@ -321,6 +347,8 @@ namespace WledForSimHub
                     segment.Start = Numbers.Clamp(segment.Start, 0, device.LedCount - 1);
                     segment.Length = Numbers.Clamp(segment.Length, 0, device.LedCount - segment.Start);
                     segment.BrightnessPercent = Numbers.Clamp(segment.BrightnessPercent, 1, 100);
+                    segment.MatrixWidth = Numbers.Clamp(segment.MatrixWidth, 0, Matrix.MaxSide);
+                    segment.MatrixHeight = Numbers.Clamp(segment.MatrixHeight, 0, Matrix.MaxSide);
                 }
             }
         }
@@ -328,6 +356,8 @@ namespace WledForSimHub
         /// <summary>At least one profile, unique names, and an active profile that exists.</summary>
         private void NormalizeProfiles()
         {
+            if (ClosedSections == null) ClosedSections = new List<string>();
+            ClosedSections.RemoveAll(title => title == null);
             if (Profiles == null) Profiles = new List<ProfileSettings>();
             Profiles.RemoveAll(p => p == null);
             if (Profiles.Count == 0) Profiles.Add(new ProfileSettings());

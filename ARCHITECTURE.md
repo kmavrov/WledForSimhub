@@ -52,9 +52,12 @@ Beside that pipeline:
 | `FlagSettings` and friends | `FeatureSettings.cs` | The settings of each feature. |
 | `Numbers` | `Numbers.cs` | Keeping a number in a range, and telling a usable number from NaN or infinity. Used by every layer. |
 | `SettingsControl` | `SettingsControl*.cs` | The settings screen, in four files. |
+| `DebugLog` | `DebugLog.cs` | The optional log for reporting a problem: a file of its own, written only while switched on, with addresses and user folders taken out. |
 | `Releases` | `Releases.cs` | The rules of updating: which published version is the newest, which download counts as a package, taking the plugin out of it. Pure, so the tests drive it. |
 | `Updater` | `Updater.cs` | The update check and the install: asks the release list, downloads, swaps the plugin's file. Runs on a thread-pool thread. |
 | `WledDiscovery` | `WledDiscovery.cs` | Finding devices (mDNS) and reading their name and LED count. |
+| `Matrix` | `Matrix.cs` | A segment whose LEDs form a grid: which LED sits at which cell for each way a panel can be wired, and turning a line picture into columns. Pure, like `Effects`. |
+| `MatrixEffects` | `MatrixEffects.cs` | The pictures only a matrix shows: gear with rev bar, checkered flag, tyres and damage, the spotter from above. Pure, like `Effects`. |
 | `ColorPicker` | `ColorPicker.cs` | The colour picker of the settings screen, borrowed from a toolkit SimHub ships, with a fallback if it is not there. |
 | `Legacy` | `Legacy.cs` | Leftovers of the plugin's old name, "WLED Flags": carrying its settings file over, and noticing its DLL. |
 
@@ -62,7 +65,7 @@ Beside that pipeline:
 
 | Thread | Runs | Must not |
 |----|----|----|
-| SimHub's data thread | `WledPlugin.DataUpdate` -> `TelemetryReader.Read` | Wait for anything. SimHub and every other plugin wait for it. |
+| SimHub's data thread | `WledPlugin.DataUpdate` -> `TelemetryReader.Read` | Wait for anything, the debug log included. SimHub and every other plugin wait for it. |
 | The plugin's render thread | `WledPlugin.RenderLoop` -> `Renderer.Tick` | Touch the user interface. |
 | SimHub's UI thread | `SettingsControl` | Do network work directly (it uses `Task.Run` for discovery). |
 | A thread-pool thread, now and then | `Updater.Check`, `Updater.Install` | Touch the user interface or the settings. It tells the screen through `Updater.Changed`. |
@@ -91,6 +94,11 @@ They share:
 7. Overlays are drawn on the base, each over its own area: fuel, DRS / push-to-pass, wheel lock / wheelspin,
    ABS / TC.
 8. The spotter is drawn last, over the flag, the base and the overlays.
+
+A matrix segment goes through `Renderer.DrawMatrix` instead, which keeps the same order with the matrix's own
+pictures where it has them: the spotter's view from above first, then the takeovers and the flag (a checkered
+one as squares), then the gear or the car with its tyres and damage, and last whatever a strip would show,
+turned into columns.
 
 A segment only takes part in a layer if it has that feature ticked under Shows (`SegmentSettings.ShowFlags` and
 so on). If nothing applies, the segment draws nothing; if that is true of every segment of a strip, the strip is
@@ -140,8 +148,10 @@ Say the game reports something new and a segment should be able to show it. In o
 |----|----|
 | `SettingsTests.cs` | Defaults, repairing damaged values, loading files from older versions, splitting segments, profiles |
 | `EffectsTests.cs` | Every effect and picture, compared with pictures written as text |
+| `MatrixTests.cs` | Which LED sits where for every wiring option, and the pictures made for a grid: gear, checkered flag, tyres, damage, spotter |
 | `RendererTests.cs` | Layer order, segments sharing a strip, when a strip is taken and handed back, sending only what changed, Test and Identify |
 | `TelemetryReaderTests.cs` | That the reader picks the right fields out of SimHub's own data types and copes with missing data |
+| `DebugLogTests.cs` | That the debug log is silent until switched on, what it leaves out, and what a report says |
 | `UpdaterTests.cs` | Which release counts as newer, what is accepted as a package, and what an install does to the plugin's file, with made-up releases and a temporary folder |
 
 The tests cannot cover what needs SimHub running: what a particular game actually reports, the settings screen,

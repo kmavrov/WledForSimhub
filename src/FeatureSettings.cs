@@ -230,4 +230,30 @@ namespace WledForSimHub
         /// <summary>A bar starts to appear when the gap drops below this many tenths of a second.</summary>
         public int FullScaleTenths = 30;
     }
+
+    /// <summary>Gear indicator, on a matrix: the gear under a bar of rev lights.</summary>
+    public class GearSettings
+    {
+        public string Color = "#FFFFFF";
+        /// <summary>Colour of the gear when it is time to shift.</summary>
+        public string ShiftColor = "#0000FF";
+        /// <summary>Show the rev lights as a bar along the top of the panel.</summary>
+        public bool ShowRevBar = true;
+    }
+
+    /// <summary>Tyre wear, on a matrix: a tyre in each corner.</summary>
+    public class TyreSettings
+    {
+        public string GoodColor = "#00FF00";
+        public string WornColor = "#FF0000";
+        /// <summary>Tread left, in percent, at which a tyre is fully in the worn colour.</summary>
+        public int WornPercent = 40;
+    }
+
+    /// <summary>Damage, on a matrix: the car's body between the tyres.</summary>
+    public class DamageSettings
+    {
+        public string OkColor = "#202020";
+        public string DamagedColor = "#FF0000";
+    }
 }

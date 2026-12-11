@@ -61,6 +61,18 @@ namespace WledForSimHub
         public bool Speed;
         public double SpeedKmh;
 
+        /// <summary>The gear to show on a matrix (a digit, R or N), or null.</summary>
+        public string Gear;
+        /// <summary>RPM over redline for the gear indicator's own rev bar; 0 when unknown.</summary>
+        public double GearRevRatio;
+        /// <summary>Tread left on each tyre in percent, or null when there is nothing to show.</summary>
+        public double[] TyresRemaining;
+        /// <summary>Damage from 0 to 1, or negative when there is nothing to show.</summary>
+        public double Damage = -1;
+        /// <summary>Where the car alongside is on the spotter view, -1 (behind) to 1 (ahead).</summary>
+        public double SpotterLeftForward;
+        public double SpotterRightForward;
+
         /// <summary>The impact lights are on: a hard hit happened and its hold time is still running.</summary>
         public bool Impact;
         public int ImpactElapsedMs;
@@ -384,6 +396,11 @@ namespace WledForSimHub
             scene.SpotterRight = _spotterRight.Update(now, testRight || (live && telemetry.SpotterRight && _settings.SpotterRight.Enabled), testRight);
             scene.SpotterRightElapsedMs = now - _spotterRight.Since;
 
+            double sweep = _preview.Progress(now) * 2 - 1;
+            double range = _settings.SpotterFarDistance;
+            scene.SpotterLeftForward = testLeft ? sweep : MatrixEffects.RadarForward(telemetry.SpotterLeftDistance, telemetry.SpotterLeftAngle, range);
+            scene.SpotterRightForward = testRight ? sweep : MatrixEffects.RadarForward(telemetry.SpotterRightDistance, telemetry.SpotterRightAngle, range);
+
             int fullSize = _settings.SpotterSizePercent;
             scene.SpotterLeftSizePercent = fullSize;
             scene.SpotterRightSizePercent = fullSize;
@@ -496,6 +513,22 @@ namespace WledForSimHub
                 scene.Speed = true;
                 scene.SpeedKmh = telemetry.SpeedKmh;
             }
+
+            if (test == TestKind.Gear)
+            {
+                scene.Gear = Preview.Gear(_settings.RevLights, progress, out scene.GearRevRatio);
+            }
+            else if (driving)
+            {
+                scene.Gear = telemetry.Gear;
+                scene.GearRevRatio = telemetry.RevValid ? telemetry.RevRatio : 0;
+            }
+
+            if (test == TestKind.Tyres) scene.TyresRemaining = Preview.Tyres(progress);
+            else if (driving) scene.TyresRemaining = telemetry.TyresRemaining;
+
+            if (test == TestKind.Damage) scene.Damage = progress;
+            else if (driving) scene.Damage = telemetry.Damage;
         }
 
         /// <summary>

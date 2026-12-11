@@ -10,6 +10,26 @@ Versions 0.1.0 to 0.8.0 were numbered after the fact, when versioning was introd
 The repository's history starts at 0.12.1: earlier versions are described here but are not available as tags
 or downloads.
 
+## [0.15.0] - 2026-12-11
+
+### Added
+- Matrix segments: a segment can be an LED matrix, given as columns and rows. It shows every feature a strip
+  shows, across its width with each column lit from top to bottom. Four wiring options cover panels that are
+  not set up in WLED's own 2D configuration, and Identify shows a green top row, a red left column and a white
+  corner to check them.
+- Gear indicator, on a matrix: the gear as large as the panel allows, under a bar of rev lights; the gear
+  changes colour at the shift point.
+- Tyres and damage, on a matrix: the car from above, with a tyre in each corner coloured by wear and the body
+  between them coloured by damage.
+- The spotter on a matrix is a view from above: your car in the middle and the car alongside on its side, ahead
+  of you or behind.
+- A checkered flag on a matrix is drawn as squares in both directions.
+- Debug log: a tick box on the plugin's page starts a log of what the plugin does, and "Copy report" puts the
+  versions, the setup and the last lines of it on the clipboard for an issue on GitHub. It is off by default,
+  switches itself off when SimHub restarts, and leaves out device addresses, names and user folders.
+- The sections of the settings page fold away: a click on a title hides or shows that section, two buttons
+  fold or unfold them all, and the page remembers what was folded.
+
 ## [0.14.0] - 2026-12-11
 
 ### Added
@@ -256,6 +276,7 @@ No change to the plugin itself.
 - Property `WledFlagsPlugin.ActiveFlag`.
 - `build.sh`, which builds with the C# compiler inside the SimHub Wine prefix.
 
+[0.15.0]: https://github.com/kmavrov/WledForSimhub/releases/tag/v0.15.0
 [0.14.0]: https://github.com/kmavrov/WledForSimhub/releases/tag/v0.14.0
 [0.13.0]: https://github.com/kmavrov/WledForSimhub/releases/tag/v0.13.0
 [0.12.1]: https://github.com/kmavrov/WledForSimhub/releases/tag/v0.12.1

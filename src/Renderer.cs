@@ -45,6 +45,10 @@ namespace WledForSimHub
         public readonly Preview Preview = new Preview();
 
         /// <param name="settingsLock">Guards the settings' lists (devices, segments, flags), which the settings screen edits while this runs.</param>
+        /// <summary>Where to note what changes, when the user asked for a debug log. May stay null.</summary>
+        public DebugLog Log;
+        private string _loggedGame, _loggedScene;
+
         public Renderer(WledSettings settings, object settingsLock, IStripSender sender)
         {
             _settings = settings;
@@ -94,6 +98,7 @@ namespace WledForSimHub
             Scene scene = _sceneBuilder.Build(now, _telemetry);
             _telemetryDrawn = true;
             _shownFlag = (int)scene.Flag;
+            if (Log != null && Log.Enabled) LogChanges(scene);
 
             WledDeviceSettings identified = Preview.IdentifiedDevice(now);
             HashSet<WledDeviceSettings> handled = new HashSet<WledDeviceSettings>();
@@ -127,6 +132,30 @@ namespace WledForSimHub
             ReleaseStripsNotIn(handled);
         }
 
+        /// <summary>Notes what the game reports and what is on show, each only when it differs from the last note.</summary>
+        private void LogChanges(Scene scene)
+        {
+            string game = DebugLog.Describe(_telemetry);
+            if (game != _loggedGame) Log.Write(game);
+            _loggedGame = game;
+
+            string showing = DebugLog.Describe(scene);
+            if (showing != _loggedScene) Log.Write(showing);
+            _loggedScene = showing;
+        }
+
+        /// <summary>Notes something about one strip, naming it by its place in the device list.</summary>
+        private void LogStrip(WledDeviceSettings device, string what)
+        {
+            if (Log == null || !Log.Enabled) return;
+            int index;
+            lock (_settingsLock)
+            {
+                index = _settings.Devices.IndexOf(device);
+            }
+            Log.Write("device " + (index + 1) + ": " + what);
+        }
+
         /// <summary>Hands every strip back to WLED. Called when the plugin stops.</summary>
         public void ReleaseAll()
         {
@@ -148,6 +177,14 @@ namespace WledForSimHub
             {
                 int start, length;
                 segment.GetRange(ledCount, out start, out length);
+                if (segment.IsMatrix(length))
+                {
+                    byte[] cells = DrawMatrix(segment, scene);
+                    if (cells == null) continue;
+                    if (strip == null) strip = new byte[ledCount * 3];
+                    PlaceCells(device, segment, cells, start, strip);
+                    continue;
+                }
                 byte[] picture = DrawSegment(segment, length, scene);
                 if (picture == null) continue;
                 if (strip == null) strip = new byte[ledCount * 3];
@@ -156,9 +193,15 @@ namespace WledForSimHub
             return strip;
         }
 
+        /// <summary>Puts a matrix picture on the strip, each cell at the LED that is wired there.</summary>
+        private void PlaceCells(WledDeviceSettings device, SegmentSettings segment, byte[] cells, int start, byte[] strip)
+        {
+            Effects.Place(Matrix.Wire(cells, segment), start, cells.Length / 3, false, Brightness(device, segment), strip);
+        }
+
         /// <summary>
         /// Identify: a white chase over the whole strip, or over one segment while the
-        /// other segments carry on as usual.
+        /// other segments carry on as usual. A matrix shows which way up it is instead.
         /// </summary>
         private byte[] ComposeIdentify(WledDeviceSettings device, SegmentSettings[] segments, int ledCount, Scene scene)
         {
@@ -176,6 +219,17 @@ namespace WledForSimHub
             {
                 int start, length;
                 segment.GetRange(ledCount, out start, out length);
+                if (segment == target && segment.IsMatrix(length))
+                {
+                    PlaceCells(device, segment, Matrix.Orientation(segment.MatrixWidth, segment.MatrixHeight), start, strip);
+                    continue;
+                }
+                if (segment.IsMatrix(length))
+                {
+                    byte[] cells = device.Enabled ? DrawMatrix(segment, scene) : null;
+                    if (cells != null) PlaceCells(device, segment, cells, start, strip);
+                    continue;
+                }
                 byte[] picture;
                 if (segment == target) picture = IdentifyChase(length, scene);
                 else picture = device.Enabled ? DrawSegment(segment, length, scene) : null;
@@ -221,36 +275,10 @@ namespace WledForSimHub
         private byte[] DrawSegment(SegmentSettings segment, int length, Scene scene)
         {
             byte[] picture = new byte[length * 3];
+            if (DrawTakeover(segment, length, scene, picture)) return picture;
 
-            if (scene.Impact && segment.ShowImpact)
-            {
-                DrawLook(_settings.Impact, scene.ImpactElapsedMs, scene.TempoMs, length, picture);
-                return picture;
-            }
-
-            if (scene.PitLimiter && segment.ShowPitLimiter)
-            {
-                DrawLook(_settings.PitLimiter, scene.PitLimiterElapsedMs, scene.TempoMs, length, picture);
-                return picture;
-            }
-
-            if (scene.Start && segment.ShowStartLights)
-            {
-                if (scene.StartGo) Effects.Render(FlagEffect.Solid, 0, scene.TempoMs, length, Effects.Parse(_settings.StartLights.GoColor), Black, picture);
-                else Effects.RenderStartLights(scene.StartLit, scene.StartTotal, Effects.Parse(_settings.StartLights.Color), length, picture);
-                return picture;
-            }
-
-            if (scene.LapResult != LapResult.None && segment.ShowLapResult)
-            {
-                FlagSettings look = scene.LapResult == LapResult.AllTimeBest ? _settings.LapAllTimeBest : _settings.LapSessionBest;
-                DrawLook(look, scene.LapResultElapsedMs, scene.TempoMs, length, picture);
-                return picture;
-            }
-
-            bool flagShown = scene.Flag != TrackFlag.None && segment.ShowFlags;
             bool drewSomething;
-            if (flagShown)
+            if (FlagShown(segment, scene))
             {
                 DrawLook(scene.FlagLook, scene.FlagElapsedMs, scene.TempoMs, length, picture);
                 drewSomething = true;
@@ -263,6 +291,96 @@ namespace WledForSimHub
             drewSomething |= DrawSpotter(segment, length, scene, picture);
 
             return drewSomething ? picture : null;
+        }
+
+        /// <summary>Steps 1 to 4: the looks that take the whole segment and hide even a flag.</summary>
+        private bool DrawTakeover(SegmentSettings segment, int length, Scene scene, byte[] picture)
+        {
+            if (scene.Impact && segment.ShowImpact)
+            {
+                DrawLook(_settings.Impact, scene.ImpactElapsedMs, scene.TempoMs, length, picture);
+                return true;
+            }
+            if (scene.PitLimiter && segment.ShowPitLimiter)
+            {
+                DrawLook(_settings.PitLimiter, scene.PitLimiterElapsedMs, scene.TempoMs, length, picture);
+                return true;
+            }
+            if (scene.Start && segment.ShowStartLights)
+            {
+                if (scene.StartGo) Effects.Render(FlagEffect.Solid, 0, scene.TempoMs, length, Effects.Parse(_settings.StartLights.GoColor), Black, picture);
+                else Effects.RenderStartLights(scene.StartLit, scene.StartTotal, Effects.Parse(_settings.StartLights.Color), length, picture);
+                return true;
+            }
+            if (scene.LapResult != LapResult.None && segment.ShowLapResult)
+            {
+                FlagSettings look = scene.LapResult == LapResult.AllTimeBest ? _settings.LapAllTimeBest : _settings.LapSessionBest;
+                DrawLook(look, scene.LapResultElapsedMs, scene.TempoMs, length, picture);
+                return true;
+            }
+            return false;
+        }
+
+        private static bool FlagShown(SegmentSettings segment, Scene scene)
+        {
+            return scene.Flag != TrackFlag.None && segment.ShowFlags;
+        }
+
+        // ------------------------------------------------------------------ drawing a matrix
+
+        /// <summary>
+        /// The picture for a matrix segment, as cells, or null when it has nothing to
+        /// show. The layers are those of a strip, with the matrix's own pictures where
+        /// it has them:
+        ///
+        ///   1. spotter              the view from above, while a car is alongside
+        ///   2. the takeovers        impact, pit limiter, start lights, lap result
+        ///   3. flag                 a checkered flag as squares, the others as on a strip
+        ///   4. a matrix display     the gear, or the car with its tyres and damage
+        ///   5. what a strip shows   its base and overlays, as columns
+        /// </summary>
+        private byte[] DrawMatrix(SegmentSettings segment, Scene scene)
+        {
+            int width = segment.MatrixWidth, height = segment.MatrixHeight;
+            if (segment.ShowSpotter && (scene.SpotterLeft || scene.SpotterRight))
+            {
+                return MatrixEffects.Radar(scene.SpotterLeft, scene.SpotterLeftForward, Effects.Parse(_settings.SpotterLeft.Color),
+                    scene.SpotterRight, scene.SpotterRightForward, Effects.Parse(_settings.SpotterRight.Color), width, height);
+            }
+
+            byte[] line = new byte[width * 3];
+            if (DrawTakeover(segment, width, scene, line)) return Columns(segment, line);
+            if (FlagShown(segment, scene))
+            {
+                FlagSettings look = scene.FlagLook;
+                if (look != null && look.Effect == FlagEffect.Checkered)
+                {
+                    return MatrixEffects.Checkered(Effects.Parse(look.Color), Effects.Parse(look.Color2), scene.FlagElapsedMs, scene.TempoMs, width, height);
+                }
+                DrawLook(look, scene.FlagElapsedMs, scene.TempoMs, width, line);
+                return Columns(segment, line);
+            }
+
+            if (scene.Gear != null && segment.ShowGear)
+            {
+                return MatrixEffects.Gear(_settings.Gear, _settings.RevLights, scene.Gear, scene.GearRevRatio, scene.ClockMs, width, height);
+            }
+            double[] tyres = segment.ShowTyres ? scene.TyresRemaining : null;
+            double damage = segment.ShowDamage ? scene.Damage : -1;
+            if (tyres != null || damage >= 0)
+            {
+                return MatrixEffects.Car(_settings.Tyres, tyres, _settings.Damage, damage, width, height);
+            }
+
+            bool drewSomething = DrawBase(segment, width, scene, line);
+            drewSomething |= DrawOverlays(segment, width, scene, line);
+            return drewSomething ? Columns(segment, line) : null;
+        }
+
+        /// <summary>A picture drawn for a strip, shown on a matrix as columns.</summary>
+        private static byte[] Columns(SegmentSettings segment, byte[] line)
+        {
+            return Matrix.FromLine(line, segment.MatrixWidth, segment.MatrixHeight, segment.Reverse);
         }
 
         /// <summary>Step 6: the first base that this segment shows and that has something to say.</summary>
@@ -383,6 +501,8 @@ namespace WledForSimHub
             /// <summary>We are sending frames, so WLED is in realtime mode.</summary>
             public bool Live;
             public byte[] LastFrame;
+            /// <summary>The last frame could not be sent, so that the log says so once and not per frame.</summary>
+            public bool SendFailing;
             public int LastSendTick;
         }
 
@@ -406,6 +526,7 @@ namespace WledForSimHub
                     _sender.Release(device);
                     state.Live = false;
                     state.LastFrame = null;
+                    LogStrip(device, "handed back to WLED");
                 }
                 return;
             }
@@ -415,7 +536,10 @@ namespace WledForSimHub
             bool maySendChange = !state.Live || sinceLastSend >= MinSendIntervalMs;
             if ((changed && maySendChange) || sinceLastSend >= KeepAliveMs)
             {
-                _sender.SendFrame(device, frame, ledCount, RealtimeTimeoutSeconds);
+                bool sent = _sender.SendFrame(device, frame, ledCount, RealtimeTimeoutSeconds);
+                if (!state.Live) LogStrip(device, "taken, " + ledCount + " LEDs");
+                if (sent == state.SendFailing) LogStrip(device, sent ? "sending works again" : "the frame could not be sent");
+                state.SendFailing = !sent;
                 state.Live = true;
                 state.LastFrame = frame;
                 state.LastSendTick = now;

@@ -79,6 +79,23 @@ namespace WledForSimHub.Tests
             Check.Group("Settings: an empty file gives working defaults");
             WledSettings s = Load("{}");
             Check.That("one entry per flag", s.Flags.Count == 7);
+            Check.That("the matrix displays have their settings, and are off on a segment until ticked",
+                s.Gear != null && s.Tyres != null && s.Damage != null && s.Tyres.WornPercent == 40
+                && !new SegmentSettings().ShowGear && !new SegmentSettings().ShowTyres && !new SegmentSettings().ShowDamage);
+            WledSettings grid = Load("{\"Devices\":[{\"Host\":\"192.0.2.1\",\"LedCount\":64,\"Segments\":[{\"MatrixWidth\":9999,\"MatrixHeight\":-4}]}]}");
+            Check.That("a matrix size out of range is brought back into it",
+                grid.Devices[0].Segments[0].MatrixWidth == Matrix.MaxSide && grid.Devices[0].Segments[0].MatrixHeight == 0);
+            Check.That("a segment is a strip unless told otherwise",
+                new SegmentSettings().MatrixWidth == 0 && !new SegmentSettings().IsMatrix(64));
+            Check.That("every section of the settings screen is unfolded", s.ClosedSections.Count == 0 && s.IsSectionOpen("FLAGS"));
+            s.SetSectionOpen("FLAGS", false);
+            s.SetSectionOpen("FLAGS", false);
+            Check.That("a folded section is remembered once, and the others stay open",
+                !s.IsSectionOpen("FLAGS") && s.ClosedSections.Count == 1 && s.IsSectionOpen("IDLE"));
+            Check.That("folded sections survive saving and loading",
+                !Load(JsonConvert.SerializeObject(s)).IsSectionOpen("FLAGS"));
+            s.SetSectionOpen("FLAGS", true);
+            Check.That("unfolding forgets it again", s.IsSectionOpen("FLAGS") && s.ClosedSections.Count == 0);
             Check.That("yellow flashes, green is solid, checkered is checkered",
                 s.Find(TrackFlag.Yellow).Effect == FlagEffect.Flash
                 && s.Find(TrackFlag.Green).Effect == FlagEffect.Solid

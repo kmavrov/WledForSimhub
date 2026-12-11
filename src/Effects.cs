@@ -189,9 +189,9 @@ namespace WledForSimHub
         public static void RenderRev(RevLightSettings rev, double ratio, int nowMs, int count, byte[] frame)
         {
             double start = rev.StartPercent / 100.0;
-            double shift = Math.Max(start + 0.01, rev.ShiftPercent / 100.0);
+            double shift = ShiftRatio(rev);
 
-            if (rev.ShiftFlash && ratio >= shift)
+            if (ShiftDue(rev, ratio))
             {
                 if (((nowMs / ShiftFlashMs) & 1) == 0) Fill(frame, 0, count, Parse(rev.ShiftColor));
                 else Array.Clear(frame, 0, count * 3);
@@ -211,6 +211,18 @@ namespace WledForSimHub
                 Put(frame, j, color);
                 if (rev.Mirrored) Put(frame, count - 1 - j, color);
             }
+        }
+
+        /// <summary>RPM over redline at which the bar is full: always above its start.</summary>
+        private static double ShiftRatio(RevLightSettings rev)
+        {
+            return Math.Max(rev.StartPercent / 100.0 + 0.01, rev.ShiftPercent / 100.0);
+        }
+
+        /// <summary>It is time to shift, and the shift flash is switched on.</summary>
+        public static bool ShiftDue(RevLightSettings rev, double ratio)
+        {
+            return rev.ShiftFlash && ratio >= ShiftRatio(rev);
         }
 
         /// <summary>
@@ -441,7 +453,7 @@ namespace WledForSimHub
         }
 
         /// <summary>A colour between two: <paramref name="from"/> at 0, <paramref name="to"/> at 1.</summary>
-        private static byte[] Mix(byte[] from, byte[] to, double fraction)
+        public static byte[] Mix(byte[] from, byte[] to, double fraction)
         {
             return new[]
             {

@@ -1,0 +1,45 @@
+name: Report a problem
+description: Something does not light up, lights up wrongly, or the plugin misbehaves in SimHub
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting. The debug report below answers most of the first questions, so please include it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Which feature, on a strip or a matrix, and whether its Test button works.
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game and car
+      placeholder: Le Mans Ultimate, Porsche 963
+    validations:
+      required: true
+  - type: input
+    id: wled
+    attributes:
+      label: WLED version and hardware
+      placeholder: WLED 0.15.0 on an ESP32, 60 LEDs
+  - type: dropdown
+    id: system
+    attributes:
+      label: SimHub runs on
+      options:
+        - Windows
+        - Linux (Wine or Proton)
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Debug report
+      description: >
+        In SimHub, open the plugin's page, tick "Debug log", make the problem happen again, press "Copy report"
+        and paste here. Device addresses and user folders are left out of the report; read it through before
+        posting all the same.
+      render: text

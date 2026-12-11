@@ -418,6 +418,52 @@ namespace WledForSimHub
             return panel;
         }
 
+        // ------------------------------------------------------------------ matrix displays
+
+        private UIElement BuildGear()
+        {
+            GearSettings gear = Settings.Gear;
+            StackPanel panel = new StackPanel();
+
+            StackPanel colors = Row(2, 2);
+            ColorField(colors, "Gear", "Colour of the gear, #RRGGBB", delegate { return gear.Color; }, delegate(string v) { gear.Color = v; });
+            ColorField(colors, "At the shift point", "Colour of the gear when it is time to shift, #RRGGBB",
+                delegate { return gear.ShiftColor; }, delegate(string v) { gear.ShiftColor = v; });
+            colors.Children.Add(Toggle("Rev bar", "Show the rev lights as a bar along the top of the panel, in the colours of the rev lights section",
+                gear.ShowRevBar, delegate(bool v) { gear.ShowRevBar = v; }));
+            colors.Children.Add(TestButton(TestKind.Gear, "Up through six gears, revving to the shift point in each"));
+            panel.Children.Add(colors);
+
+            panel.Children.Add(Note("Shown while driving on matrix segments with \"Gear\" ticked: the gear as large as the panel allows. "
+                + "The start and shift points and the shift flash are those of the rev lights section."));
+            return panel;
+        }
+
+        private UIElement BuildCar()
+        {
+            TyreSettings tyres = Settings.Tyres;
+            DamageSettings damage = Settings.Damage;
+            StackPanel panel = new StackPanel();
+
+            StackPanel tyreColors = Row(2, 2);
+            ColorField(tyreColors, "New tyre", "Colour of a tyre with all its tread, #RRGGBB", delegate { return tyres.GoodColor; }, delegate(string v) { tyres.GoodColor = v; });
+            ColorField(tyreColors, "Worn tyre", "Colour of a worn tyre, #RRGGBB", delegate { return tyres.WornColor; }, delegate(string v) { tyres.WornColor = v; });
+            tyreColors.Children.Add(TestButton(TestKind.Tyres, "The four tyres wear at different speeds"));
+            panel.Children.Add(tyreColors);
+            panel.Children.Add(NumberRow("Tread left (%) at which a tyre is fully in the worn colour", tyres.WornPercent, 0, 99,
+                delegate(int v) { tyres.WornPercent = v; }));
+
+            StackPanel damageColors = Row(2, 2);
+            ColorField(damageColors, "No damage", "Colour of the car's body without damage, #RRGGBB", delegate { return damage.OkColor; }, delegate(string v) { damage.OkColor = v; });
+            ColorField(damageColors, "Wrecked", "Colour of the car's body at full damage, #RRGGBB", delegate { return damage.DamagedColor; }, delegate(string v) { damage.DamagedColor = v; });
+            damageColors.Children.Add(TestButton(TestKind.Damage, "From no damage to a wreck"));
+            panel.Children.Add(damageColors);
+
+            panel.Children.Add(Note("Shown while driving on matrix segments with \"Tyres\" or \"Damage\" ticked: the car from above, a tyre in each corner "
+                + "and the body between them. Damage follows the worst-hit part of the car; what counts as damage differs from game to game."));
+            return panel;
+        }
+
         // ------------------------------------------------------------------ idle
 
         private UIElement BuildIdle()

@@ -100,6 +100,16 @@ namespace WledForSimHub
         /// <summary>Distance to the car alongside, in the game's unit (normally metres).</summary>
         public double SpotterLeftDistance;
         public double SpotterRightDistance;
+        /// <summary>Direction to the car alongside, as the game reports it.</summary>
+        public double SpotterLeftAngle;
+        public double SpotterRightAngle;
+
+        /// <summary>The gear as the game names it (a digit, R or N), or null.</summary>
+        public string Gear;
+        /// <summary>Tread left on each tyre in percent, front left, front right, rear left, rear right; null when the game reports none.</summary>
+        public double[] TyresRemaining;
+        /// <summary>Damage of the worst-hit part of the car, 0 (none) to 1.</summary>
+        public double Damage;
 
         /// <summary>False when the engine is off or the car has no known redline.</summary>
         public bool RevValid;

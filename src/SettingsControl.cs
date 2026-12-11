@@ -10,12 +10,16 @@
 //
 // ColorPicker.cs holds the colour picker those sections use.
 //
+// Each section can be folded away by a click on its title; which ones are folded is
+// kept in the settings.
+//
 // Every control writes straight into the plugin's Settings and then calls
 // SettingsChanged(), which saves. The render thread draws from those same settings on
 // its next tick, so there is no separate "apply" step.
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -46,6 +50,9 @@ namespace WledForSimHub
 
         private readonly TextBlock _status = new TextBlock();
 
+        /// <summary>Every section of the screen, for the fold and unfold buttons.</summary>
+        private readonly List<SHSection> _sections = new List<SHSection>();
+
         public SettingsControl(WledPlugin plugin)
         {
             _plugin = plugin;
@@ -74,6 +81,8 @@ namespace WledForSimHub
             root.Children.Add(Section("WHEEL LOCK / WHEELSPIN", BuildWheelSlip()));
             root.Children.Add(Section("G-FORCE BALL", BuildBall()));
             root.Children.Add(Section("SPEED GLOW", BuildSpeed()));
+            root.Children.Add(Section("GEAR INDICATOR (MATRIX)", BuildGear()));
+            root.Children.Add(Section("TYRES AND DAMAGE (MATRIX)", BuildCar()));
             root.Children.Add(Section("IDLE", BuildIdle()));
 
             ScrollViewer scroll = new ScrollViewer();
@@ -119,13 +128,49 @@ namespace WledForSimHub
             get { return _plugin.Settings; }
         }
 
-        private static UIElement Section(string title, UIElement content)
+        /// <summary>
+        /// One titled part of the screen. A click on its title folds it away or unfolds
+        /// it, and the screen comes back the way it was left.
+        /// </summary>
+        private UIElement Section(string title, UIElement content)
         {
             SHSection section = new SHSection();
             section.Title = title;
             section.ShowSeparator = true;
             section.Content = content;
+            section.Expandable = true;
+            section.IsExpanded = Settings.IsSectionOpen(title);
+            DependencyPropertyDescriptor.FromProperty(SHSection.IsExpandedProperty, typeof(SHSection)).AddValueChanged(section, delegate
+            {
+                lock (_plugin.SettingsLock)
+                {
+                    Settings.SetSectionOpen(title, section.IsExpanded);
+                }
+                _plugin.SaveSettings();
+            });
+            _sections.Add(section);
             return section;
+        }
+
+        /// <summary>Folds every section away, or unfolds them all. The first one, which holds the buttons, stays open.</summary>
+        private void FoldSections(bool open)
+        {
+            for (int i = 1; i < _sections.Count; i++)
+            {
+                _sections[i].IsExpanded = open;
+            }
+        }
+
+        private UIElement BuildFoldButtons()
+        {
+            StackPanel row = Row(0, 8);
+            SHButtonSecondary fold = Button("Fold all sections", "Show only the titles of the sections below. Click a title to open that section");
+            fold.Click += delegate { FoldSections(false); };
+            row.Children.Add(fold);
+            SHButtonSecondary unfold = Button("Unfold all", "Open every section below", true);
+            unfold.Click += delegate { FoldSections(true); };
+            row.Children.Add(unfold);
+            return row;
         }
 
         // ------------------------------------------------------------------ general section
@@ -139,6 +184,8 @@ namespace WledForSimHub
             version.Opacity = 0.7;
             panel.Children.Add(version);
             panel.Children.Add(BuildUpdates());
+            panel.Children.Add(BuildFoldButtons());
+            panel.Children.Add(BuildDebugLog());
 
             if (_plugin.OldPluginStillInstalled)
             {
@@ -179,6 +226,61 @@ namespace WledForSimHub
             note.Margin = new Thickness(0, 8, 0, 0);
             panel.Children.Add(note);
             return panel;
+        }
+
+        /// <summary>The debug log: a switch, and the two ways to get at what it wrote.</summary>
+        private UIElement BuildDebugLog()
+        {
+            StackPanel row = Row(0, 8);
+            CheckBox on = new CheckBox();
+            on.Content = "Debug log";
+            on.ToolTip = "Write what the plugin does to a file of its own, for reporting a problem. It switches itself off when SimHub restarts. "
+                + "Device addresses and user folders are left out";
+            on.IsChecked = _plugin.Log.Enabled;
+            on.VerticalAlignment = VerticalAlignment.Center;
+            on.Margin = new Thickness(0, 0, 16, 0);
+            RoutedEventHandler toggle = delegate
+            {
+                _plugin.SetDebugLog(on.IsChecked == true);
+                _status.Text = on.IsChecked == true
+                    ? "Debug log on. Reproduce the problem, then press \"Copy report\" and paste it into a new issue on GitHub."
+                    : "Debug log off.";
+            };
+            on.Checked += toggle;
+            on.Unchecked += toggle;
+            row.Children.Add(on);
+
+            SHButtonSecondary copy = Button("Copy report", "Copy the versions, the setup and the last " + DebugLog.ReportLines
+                + " lines of the debug log, ready to paste into an issue on GitHub. Device addresses and user folders are left out");
+            copy.Click += delegate
+            {
+                try
+                {
+                    Clipboard.SetText(_plugin.DebugReport());
+                    _status.Text = "Report copied. Paste it into a new issue on GitHub.";
+                }
+                catch (Exception ex)
+                {
+                    _status.Text = "Could not copy the report: " + ex.Message + " The log is in " + _plugin.Log.Folder;
+                }
+            };
+            row.Children.Add(copy);
+
+            SHButtonSecondary folder = Button("Open log folder", "Open the folder that holds " + DebugLog.FileName, true);
+            folder.Click += delegate
+            {
+                try
+                {
+                    System.IO.Directory.CreateDirectory(_plugin.Log.Folder);
+                    System.Diagnostics.Process.Start(_plugin.Log.Folder);
+                }
+                catch (Exception ex)
+                {
+                    _status.Text = "Could not open " + _plugin.Log.Folder + ": " + ex.Message;
+                }
+            };
+            row.Children.Add(folder);
+            return row;
         }
 
         // ------------------------------------------------------------------ testing
@@ -277,6 +379,12 @@ namespace WledForSimHub
                 "Show the sideways G-force as a moving dot on this segment while driving. The displays listed before it take its place if this segment shows those too."),
             new ShowsChoice(Feature.Speed, "Speed glow",
                 "Colour this segment by speed while driving. The displays listed before it take its place if this segment shows those too."),
+            new ShowsChoice(Feature.Gear, "Gear",
+                "Matrix segments only: show the gear, with the rev lights as a bar above it"),
+            new ShowsChoice(Feature.Tyres, "Tyres",
+                "Matrix segments only: show a tyre in each corner, coloured by wear. The gear takes its place if this segment shows that too."),
+            new ShowsChoice(Feature.Damage, "Damage",
+                "Matrix segments only: show the car's body, coloured by damage, between the tyres"),
             new ShowsChoice(Feature.Idle, "Idle",
                 "Show the idle look on this segment while the game runs and it has nothing else to show, instead of going dark or handing the strip back to WLED")
         };
@@ -300,6 +408,9 @@ namespace WledForSimHub
             button.Content = label;
             if (toolTip != null) button.ToolTip = toolTip;
             if (spaced) button.Margin = new Thickness(ButtonGap, 0, 0, 0);
+            // Without this a button with a margin of its own is stretched to the row's
+            // height and stands taller than its neighbours.
+            button.VerticalAlignment = VerticalAlignment.Center;
             return button;
         }
 

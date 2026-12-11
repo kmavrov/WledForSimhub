@@ -80,6 +80,9 @@ namespace WledForSimHub.Tests
             SegmentsOnOneStrip();
             SendingOnlyWhatChanged();
             Identify();
+            MatrixSegments();
+            MatrixDisplays();
+            Logging();
             ShortBursts();
             ImpactLights();
             RaceStart();
@@ -288,6 +291,141 @@ namespace WledForSimHub.Tests
             Check.That("a change within 30 ms of the last frame waits", rig.Sent.Frames.Count == 2);
             rig.Tick(T0 + 530, rig.WithFlags(0, TrackFlag.White));
             Check.That("and goes out once 30 ms have passed", rig.Sent.Frames.Count == 3 && rig.Last == "rrrrrrrrrr");
+        }
+
+        /// <summary>One of three start lights is on: a line picture that has a left and a right.</summary>
+        private static Telemetry OneLightOfThree(Rig rig)
+        {
+            Telemetry t = rig.Game(0);
+            t.StartPhase = StartPhase.Lights;
+            t.StartLit = 1;
+            t.StartTotal = 3;
+            return t;
+        }
+
+        private static void MatrixSegments()
+        {
+            Check.Group("Renderer: a segment that is a matrix (3 columns, 2 rows, on 8 LEDs)");
+            Rig rig = new Rig(8);
+            rig.Segment.MatrixWidth = 3;
+            rig.Segment.MatrixHeight = 2;
+            rig.Segment.ShowStartLights = true;
+            rig.Tick(T0, rig.WithFlags(0, TrackFlag.Green));
+            Check.Equal("a flag fills the grid and leaves the LEDs after it dark", "gggggg..", rig.Last);
+
+            rig.Tick(T0 + 100, OneLightOfThree(rig));
+            Check.Equal("a picture drawn for a strip becomes columns", "r..r....", rig.Last);
+
+            rig.Segment.Reverse = true;
+            rig.Tick(T0 + 200, OneLightOfThree(rig));
+            Check.Equal("Reverse mirrors the columns", "..r..r..", rig.Last);
+
+            rig.Segment.Reverse = false;
+            rig.Segment.MatrixZigZag = true;
+            rig.Tick(T0 + 300, OneLightOfThree(rig));
+            Check.Equal("the wiring options decide which LED a cell is", "r....r..", rig.Last);
+
+            rig.Renderer.Preview.Identify(rig.Device, rig.Segment, 4000, T0 + 400);
+            rig.Renderer.Tick(T0 + 400);
+            Check.Equal("Identify shows a green top, a red left and a white corner, through the wiring", "wgg..r..", rig.Last);
+
+            rig = new Rig(8);
+            rig.Segment.MatrixWidth = 3;
+            rig.Segment.MatrixHeight = 3;
+            rig.Tick(T0, rig.WithFlags(0, TrackFlag.Green));
+            Check.Equal("a grid that does not fit in the segment is treated as a strip", "gggggggg", rig.Last);
+
+            rig = new Rig(8);
+            rig.Segment.MatrixWidth = 3;
+            rig.Tick(T0, rig.WithFlags(0, TrackFlag.Green));
+            Check.Equal("columns without rows is a strip", "gggggggg", rig.Last);
+        }
+
+        /// <summary>The rows of a matrix picture, top to bottom, separated by '/'.</summary>
+        private static string Rows(string picture, int width, int height)
+        {
+            string[] rows = new string[height];
+            for (int y = 0; y < height; y++) rows[y] = picture.Substring(y * width, width);
+            return string.Join("/", rows);
+        }
+
+        private static void MatrixDisplays()
+        {
+            Check.Group("Renderer: what only a matrix shows (5 columns, 8 rows; w white, y yellow, r red, b blue, g green)");
+            Rig rig = new Rig(40);
+            SegmentSettings segment = rig.Segment;
+            segment.MatrixWidth = 5;
+            segment.MatrixHeight = 8;
+            segment.ShowGear = true;
+            segment.ShowTyres = true;
+            segment.ShowSpotter = true;
+            rig.Settings.SpotterLeft.Color = "#FF0000";
+
+            Telemetry t = rig.Game(0);
+            t.Driving = true;
+            t.Gear = "1";
+            t.TyresRemaining = new[] { 100.0, 100.0, 100.0, 100.0 };
+            rig.Tick(T0, t);
+            Check.Equal("the gear, under an empty rev bar, before the tyres", "...../..w../.ww../..w../..w../..w../..w../.www.", Rows(rig.Last, 5, 8));
+
+            t.FlagMask = 1 << (int)TrackFlag.Green;
+            rig.Tick(T0 + 100, t);
+            Check.Equal("a flag hides the gear", "ggggg", rig.Last.Substring(0, 5));
+
+            t.SpotterLeft = true;
+            t.SpotterLeftDistance = 6;
+            rig.Tick(T0 + 200, t);
+            Check.Equal("a car alongside shows the view from above, over the flag: it ahead on the left, you in the middle",
+                "r..../r..../r.w../r.w../..w../..w../...../.....", Rows(rig.Last, 5, 8));
+
+            rig = new Rig(40);
+            rig.Segment.MatrixWidth = 5;
+            rig.Segment.MatrixHeight = 8;
+            rig.Segment.ShowTyres = true;
+            rig.Segment.ShowFlags = false;
+            t = rig.Game(0);
+            t.Driving = true;
+            t.Gear = "1";
+            t.TyresRemaining = new[] { 100.0, 40.0, 40.0, 100.0 };
+            rig.Tick(T0, t);
+            Check.Equal("tyres where the gear is not ticked: new ones green, worn ones red, no body without Damage",
+                "g...r/g...r/...../...../...../...../r...g/r...g", Rows(rig.Last, 5, 8));
+
+            rig.Renderer.Preview.Start(TestKind.Gear, TrackFlag.None, 6000, T0 + 200);
+            rig.Renderer.Tick(T0 + 200);
+            Check.That("a Gear test shows nothing where Gear is not ticked", rig.Last.IndexOf('w') < 0);
+        }
+
+        private static void Logging()
+        {
+            Check.Group("Renderer: the debug log");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "wled-for-simhub-tests-" + System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                Rig rig = new Rig(6);
+                rig.Renderer.Log = new DebugLog(folder);
+                rig.Tick(T0, rig.WithFlags(0, TrackFlag.Green));
+                Check.That("switched off, the renderer notes nothing", rig.Renderer.Log.Tail(10) == "");
+
+                rig.Renderer.Log.Enabled = true;
+                rig.Tick(T0 + 100, rig.WithFlags(0, TrackFlag.Green));
+                rig.Tick(T0 + 200, rig.WithFlags(0, TrackFlag.Green));
+                rig.Tick(T0 + 300, rig.WithFlags(0, TrackFlag.Green));
+                string log = rig.Renderer.Log.Tail(50);
+                Check.That("switched on, it notes what the game reports and what is on show",
+                    log.Contains("game 'Game'") && log.Contains("showing flag=Green"));
+                Check.That("once, not on every tick", log.Split('\n').Length == 2);
+
+                rig.Tick(T0 + 400, rig.Game(0));
+                log = rig.Renderer.Log.Tail(50);
+                Check.That("a change is noted, and so is the strip going back to WLED",
+                    log.Contains("showing flag=None") && log.Contains("device 1: handed back to WLED"));
+                Check.That("the device's address is not in it", !log.Contains("192.0.2.1"));
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
         }
 
         private static void Identify()
