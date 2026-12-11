@@ -135,6 +135,10 @@ or set the variable yourself.
 Harmless. The machine has the .NET Framework itself but not its developer pack, so MSBuild uses the installed
 framework instead. Installing the ".NET Framework 4.8 Developer Pack" makes the warning go away.
 
+**Warning MSB3247, "Found conflicts between different versions of the same dependent assembly"**
+Harmless. SimHub's own libraries ask for other versions of a few assemblies than the ones on the machine,
+`System.IO.Compression` among them. The .NET Framework settles that by itself when the plugin runs.
+
 **`Access to the path ... is denied` or `The process cannot access the file` during install**
 The Command Prompt is not running as administrator, or SimHub is still running.
 

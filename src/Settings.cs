@@ -44,6 +44,9 @@ namespace WledForSimHub
         /// <summary>Switch to the matching profile when the game or car changes.</summary>
         public bool AutoSwitchProfiles = true;
 
+        /// <summary>Ask the public release list for a newer version each time SimHub starts.</summary>
+        public bool CheckForUpdates = true;
+
         // ---- Looks that take a whole segment
 
         public List<FlagSettings> Flags;

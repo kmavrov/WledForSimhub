@@ -51,7 +51,9 @@ Beside that pipeline:
 | `WledDeviceSettings`, `SegmentSettings` | `DeviceSettings.cs` | A strip and its segments. |
 | `FlagSettings` and friends | `FeatureSettings.cs` | The settings of each feature. |
 | `Numbers` | `Numbers.cs` | Keeping a number in a range, and telling a usable number from NaN or infinity. Used by every layer. |
-| `SettingsControl` | `SettingsControl*.cs` | The settings screen, in three files. |
+| `SettingsControl` | `SettingsControl*.cs` | The settings screen, in four files. |
+| `Releases` | `Releases.cs` | The rules of updating: which published version is the newest, which download counts as a package, taking the plugin out of it. Pure, so the tests drive it. |
+| `Updater` | `Updater.cs` | The update check and the install: asks the release list, downloads, swaps the plugin's file. Runs on a thread-pool thread. |
 | `WledDiscovery` | `WledDiscovery.cs` | Finding devices (mDNS) and reading their name and LED count. |
 | `ColorPicker` | `ColorPicker.cs` | The colour picker of the settings screen, borrowed from a toolkit SimHub ships, with a fallback if it is not there. |
 | `Legacy` | `Legacy.cs` | Leftovers of the plugin's old name, "WLED Flags": carrying its settings file over, and noticing its DLL. |
@@ -63,6 +65,7 @@ Beside that pipeline:
 | SimHub's data thread | `WledPlugin.DataUpdate` -> `TelemetryReader.Read` | Wait for anything. SimHub and every other plugin wait for it. |
 | The plugin's render thread | `WledPlugin.RenderLoop` -> `Renderer.Tick` | Touch the user interface. |
 | SimHub's UI thread | `SettingsControl` | Do network work directly (it uses `Task.Run` for discovery). |
+| A thread-pool thread, now and then | `Updater.Check`, `Updater.Install` | Touch the user interface or the settings. It tells the screen through `Updater.Changed`. |
 
 They share:
 
@@ -139,6 +142,7 @@ Say the game reports something new and a segment should be able to show it. In o
 | `EffectsTests.cs` | Every effect and picture, compared with pictures written as text |
 | `RendererTests.cs` | Layer order, segments sharing a strip, when a strip is taken and handed back, sending only what changed, Test and Identify |
 | `TelemetryReaderTests.cs` | That the reader picks the right fields out of SimHub's own data types and copes with missing data |
+| `UpdaterTests.cs` | Which release counts as newer, what is accepted as a package, and what an install does to the plugin's file, with made-up releases and a temporary folder |
 
 The tests cannot cover what needs SimHub running: what a particular game actually reports, the settings screen,
 and the network. Those are checked by hand, with the Test buttons and in a game.

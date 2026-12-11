@@ -1,8 +1,8 @@
 // Finding WLED devices on the network and asking them who they are.
 //
-// These are the only requests the plugin makes besides the realtime frames: an mDNS
-// query for discovery, and one HTTP GET of /json/info per device for its name and
-// LED count. Both happen only when the user presses a button.
+// These are the only requests the plugin sends to devices besides the realtime frames:
+// an mDNS query for discovery, and one HTTP GET of /json/info per device for its name
+// and LED count. Both happen only when the user presses a button.
 
 using System;
 using System.Collections.Generic;

@@ -12,6 +12,7 @@ namespace WledForSimHub.Tests
             EffectsTests.Run();
             RendererTests.Run();
             TelemetryReaderTests.Run();
+            UpdaterTests.Run();
 
             Console.WriteLine();
             Console.WriteLine(Check.Failures == 0

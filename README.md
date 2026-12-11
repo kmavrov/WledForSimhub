@@ -13,6 +13,7 @@ for what each version added.
 - [Features](#features)
 - [Requirements](#requirements)
 - [Install](#install)
+- [Updating](#updating)
 - [Quick start](#quick-start)
 - [Concepts](#concepts): devices, segments, what a segment shows, profiles
 - [Feature reference](#feature-reference)
@@ -76,7 +77,8 @@ SimHub can run on Windows, or on Linux under Wine. Development so far has been o
    normally `C:\Program Files (x86)\SimHub`; under Wine it is the same path inside the prefix's `drive_c`.
 4. Start SimHub. It announces a new plugin: enable it and tick **Show in left menu**.
 
-To update, replace the file the same way. Settings are kept.
+To update, use the button on the plugin's page (see [Updating](#updating)), or replace the file the same way.
+Settings are kept.
 
 **Updating from 0.9.4 or older**, when the plugin was called "WLED Flags": also delete `WledFlagsPlugin.dll` from
 the SimHub folder, or SimHub loads both. Your settings carry over by themselves. The SimHub properties have a
@@ -85,6 +87,28 @@ plugin's settings screen.
 
 Each release also has a `.sha256` file to check the download against. You can build the plugin yourself instead:
 see [Building from source](#building-from-source).
+
+## Updating
+
+The top of the plugin's page in SimHub says whether a newer version has been published.
+
+- **Update and restart SimHub** downloads the new version, puts it in place of the installed one and restarts
+  SimHub, which loads it. Settings are kept. If SimHub does not restart by itself, restart it by hand.
+- **Release notes** opens the page of the new version in the browser.
+- **Check for updates** asks again at any time.
+- **Check for updates when SimHub starts** switches the automatic check off or on. It is on by default.
+
+What it does, exactly:
+
+- The check reads the list of releases of this project from GitHub (`api.github.com`), once per SimHub start
+  and when you press the button. The request names the plugin and its version, and nothing else.
+- Nothing is downloaded or replaced until you press **Update and restart SimHub**.
+- The download is held against the SHA-256 checksum GitHub lists for it, and the file inside must be this
+  plugin in the announced version. Otherwise nothing is replaced and the page says why. The checksum catches a
+  damaged or swapped download; it does not prove who published the release.
+- The running file is renamed to `WledForSimHub.dll.old` and deleted at the next start.
+- A release without a downloadable package shows only **Release notes**; install it by hand as described under
+  [Install](#install).
 
 ## Quick start
 
@@ -410,6 +434,8 @@ effect between events.
 | Green flag duration (s) | How long green is shown. 0 = for as long as the game reports it. |
 | Master brightness (%) | Multiplied by each device's and segment's own brightness. |
 
+The update line above these settings is described under [Updating](#updating).
+
 ABS / TC and the spotter have their own, faster tempo in the ABS / traction control section.
 
 ## SimHub properties
@@ -432,7 +458,10 @@ The plugin uses WLED's **UDP realtime protocol** (DRGB, and DNRGB for strips ove
 - Realtime mode takes over the **whole** strip. That is why LEDs outside the plugin's segments go dark while it
   is showing something.
 - Device discovery uses mDNS, and **Read from device** reads the name and LED count from WLED's JSON API. These
-  are the only other requests the plugin makes.
+  are the only other requests the plugin sends to devices.
+
+The only thing the plugin contacts outside your network is GitHub, for the update check: see
+[Updating](#updating).
 
 ## Troubleshooting
 
@@ -487,7 +516,7 @@ expression-bodied members.
 | Path | Contents |
 |----|----|
 | `src/` | The plugin. [ARCHITECTURE.md](ARCHITECTURE.md) explains how its files fit together. |
-| `tests/` | Tests for the settings, the drawing code and the renderer. Run with `./test.sh`. |
+| `tests/` | Tests for the settings, the drawing code, the renderer and the updater. Run with `./test.sh`. |
 | `build.sh`, `test.sh`, `tools/` | Build and test scripts for Linux |
 | `build.bat`, `WledForSimHub.csproj` | Build for Windows, and the Visual Studio project |
 | `BUILDING.md` | Build instructions for both |

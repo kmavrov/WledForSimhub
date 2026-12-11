@@ -1,9 +1,10 @@
 // The plugin's settings screen, shown inside SimHub.
 //
 // It is built in code rather than XAML, because the compiler available in a Wine
-// prefix cannot compile XAML. The class is split over three files:
+// prefix cannot compile XAML. The class is split over four files:
 //
 //   SettingsControl.cs           the screen itself, the general section, shared helpers
+//   SettingsControl.Updates.cs   the update line of the general section
 //   SettingsControl.Devices.cs   profiles, devices and their segments
 //   SettingsControl.Features.cs  one section per feature
 //
@@ -90,6 +91,7 @@ namespace WledForSimHub
                     RebuildDevices();
                 }));
             };
+            Action onUpdateChanged = delegate { Dispatcher.BeginInvoke(new Action(OnUpdateChanged)); };
             System.Windows.Threading.DispatcherTimer clock = new System.Windows.Threading.DispatcherTimer();
             clock.Interval = TimeSpan.FromSeconds(1);
             clock.Tick += delegate { ShowNowDriving(); };
@@ -97,6 +99,9 @@ namespace WledForSimHub
             {
                 _plugin.ProfileChanged -= onProfileChanged;
                 _plugin.ProfileChanged += onProfileChanged;
+                _plugin.Updater.Changed -= onUpdateChanged;
+                _plugin.Updater.Changed += onUpdateChanged;
+                ShowUpdateState();
                 RebuildProfiles();
                 RebuildDevices();
                 clock.Start();
@@ -104,6 +109,7 @@ namespace WledForSimHub
             Unloaded += delegate
             {
                 _plugin.ProfileChanged -= onProfileChanged;
+                _plugin.Updater.Changed -= onUpdateChanged;
                 clock.Stop();
             };
         }
@@ -132,6 +138,7 @@ namespace WledForSimHub
             version.Text = "Version " + WledPlugin.Version + ". An independent project, not affiliated with WLED or SimHub.";
             version.Opacity = 0.7;
             panel.Children.Add(version);
+            panel.Children.Add(BuildUpdates());
 
             if (_plugin.OldPluginStillInstalled)
             {

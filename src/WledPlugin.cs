@@ -45,6 +45,9 @@ namespace WledForSimHub
         private Thread _renderThread;
         private volatile bool _running;
 
+        /// <summary>Finds and installs newer versions of the plugin. Set in Init.</summary>
+        public Updater Updater;
+
         public PluginManager PluginManager { get; set; }
 
         // ------------------------------------------------------------------ SimHub plugin interface
@@ -65,6 +68,10 @@ namespace WledForSimHub
             if (Settings == null) Settings = new WledSettings();
             Settings.Normalize();
             Settings.StoreActiveProfile();
+
+            Updater.CleanUp(PluginPath);
+            Updater = new Updater(typeof(WledPlugin).Assembly.GetName().Version, PluginPath);
+            if (Settings.CheckForUpdates) Updater.CheckInBackground();
 
             _sender = new WledSender();
             _renderer = new Renderer(Settings, SettingsLock, _sender);
@@ -180,6 +187,31 @@ namespace WledForSimHub
         private static string SimHubFolder
         {
             get { return Path.GetDirectoryName(typeof(WledPlugin).Assembly.Location) ?? AppDomain.CurrentDomain.BaseDirectory; }
+        }
+
+        /// <summary>Where the plugin's own file is installed.</summary>
+        private static string PluginPath
+        {
+            get { return Path.Combine(SimHubFolder, Releases.PluginFileName); }
+        }
+
+        /// <summary>
+        /// Asks SimHub to close and start again, which loads an installed update. False
+        /// when SimHub would not, and the user has to restart it by hand.
+        /// </summary>
+        public bool RestartSimHub()
+        {
+            try
+            {
+                SaveSettings();
+                PluginManager.RequestApplicationExit(true);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                SimHub.Logging.Current.Warn("WLED for SimHub: SimHub did not restart: " + ex.Message);
+                return false;
+            }
         }
 
         /// <summary>The DLL from before the rename is still installed next to this one.</summary>

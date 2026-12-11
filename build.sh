@@ -38,6 +38,7 @@ mkdir -p build
   "/r:$FW\\WPF\\PresentationFramework.dll" \
   "/r:$FW\\WPF\\WindowsBase.dll" \
   "/r:$FW\\System.Xaml.dll" \
+  "/r:$FW\\System.IO.Compression.dll" \
   'src\*.cs'
 
 echo "Built build/WledForSimHub.dll $code_version"

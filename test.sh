@@ -17,6 +17,7 @@ cp build/WledForSimHub.dll "$SIMHUB_UNIX/Newtonsoft.Json.dll" "$SIMHUB_UNIX/Game
 
 "$WINE" "$FW\\csc.exe" /nologo /warn:4 '/out:build\tests\Tests.exe' \
   '/r:build\tests\WledForSimHub.dll' '/r:build\tests\Newtonsoft.Json.dll' '/r:build\tests\GameReaderCommon.dll' \
+  "/r:$FW\\System.IO.Compression.dll" \
   'tests\*.cs'
 
 "$WINE" 'build\tests\Tests.exe'

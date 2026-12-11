@@ -10,6 +10,15 @@ Versions 0.1.0 to 0.8.0 were numbered after the fact, when versioning was introd
 The repository's history starts at 0.12.1: earlier versions are described here but are not available as tags
 or downloads.
 
+## [0.14.0] - 2026-12-11
+
+### Added
+- Updates from inside SimHub: the plugin's page says when a newer version has been published, and one button
+  downloads it, puts it in place and restarts SimHub. The download is checked against the checksum of its
+  release and must be this plugin in the announced version before anything is replaced. The check reads the
+  public release list on GitHub once when SimHub starts and can be switched off; nothing is downloaded until
+  the button is pressed.
+
 ## [0.13.0] - 2026-12-11
 
 ### Added
@@ -247,5 +256,6 @@ No change to the plugin itself.
 - Property `WledFlagsPlugin.ActiveFlag`.
 - `build.sh`, which builds with the C# compiler inside the SimHub Wine prefix.
 
+[0.14.0]: https://github.com/kmavrov/WledForSimhub/releases/tag/v0.14.0
 [0.13.0]: https://github.com/kmavrov/WledForSimhub/releases/tag/v0.13.0
 [0.12.1]: https://github.com/kmavrov/WledForSimhub/releases/tag/v0.12.1
