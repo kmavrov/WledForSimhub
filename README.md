@@ -62,6 +62,10 @@ Around those:
 
 Not every game reports everything. A feature whose data the game does not provide simply never appears.
 
+The pictures in this README are not photos. They are drawn by the plugin's own code, from what its Test buttons
+show on a strip of 30 LEDs or on a panel, so colours and timing are what the plugin sends; a real strip is
+brighter and less even.
+
 ## Requirements
 
 - SimHub 9.x. Developed against 9.13.
@@ -174,6 +178,10 @@ A segment can be an LED matrix: a panel of LEDs in columns and rows. Give it its
 
 One device can hold strips and matrices side by side, as separate segments.
 
+<img src="docs/images/matrix-rev-lights.gif" alt="Rev lights on a 16 x 16 panel, shown as columns" width="200"> <img src="docs/images/matrix-checkered.gif" alt="A checkered flag on a 16 x 16 panel" width="200"> <img src="docs/images/matrix-spotter.gif" alt="The spotter on a 16 x 16 panel: a car passing on the left, then on the right" width="200">
+
+From left to right: rev lights as columns, a checkered flag, and the spotter view from above.
+
 ### What a segment shows
 
 Each segment has a tick under **Shows** for every feature. A device's first segment starts with Flags ticked;
@@ -228,19 +236,21 @@ Every colour has a picker: click the swatch for a palette of colours that work w
 Advanced tab to choose any colour. The box next to it takes an exact value typed or pasted as `#RRGGBB`. A
 picked colour shows on the strip at once, so you can press Test and adjust it while watching.
 
-| Effect | What it does |
-|----|----|
-| Solid | Main colour only |
-| Flash | Switches between the two colours |
-| Pulse | Fades smoothly between the two colours |
-| Chase | Blocks of the main colour travelling along the segment |
-| Alternate | Two halves that swap colours |
-| Checkered | Small blocks that swap colours |
-| Strobe | The two halves take turns double-flashing, the first in the main colour and the second in the second colour, like an emergency vehicle |
+| Effect | What it does | On a strip |
+|----|----|----|
+| Solid | Main colour only | <img src="docs/images/effect-solid.png" alt="Solid" width="360"> |
+| Flash | Switches between the two colours | <img src="docs/images/effect-flash.gif" alt="Flash" width="360"> |
+| Pulse | Fades smoothly between the two colours | <img src="docs/images/effect-pulse.gif" alt="Pulse" width="360"> |
+| Chase | Blocks of the main colour travelling along the segment | <img src="docs/images/effect-chase.gif" alt="Chase" width="360"> |
+| Alternate | Two halves that swap colours | <img src="docs/images/effect-alternate.gif" alt="Alternate" width="360"> |
+| Checkered | Small blocks that swap colours | <img src="docs/images/effect-checkered.gif" alt="Checkered" width="360"> |
+| Strobe | The two halves take turns double-flashing, the first in the main colour and the second in the second colour, like an emergency vehicle | <img src="docs/images/effect-strobe.gif" alt="Strobe" width="360"> |
 
 ## Feature reference
 
 ### Flags
+
+![The flags on a strip, one after another: green, yellow, blue, white, orange, black and checkered](docs/images/flags.gif)
 
 SimHub reports seven flags: green, yellow, blue, white, orange, black and checkered. Each can be switched off
 and has its own colours and effect.
@@ -254,10 +264,14 @@ and has its own colours and effect.
 
 ### Pit limiter
 
+![The pit limiter on a strip](docs/images/pit-limiter.gif)
+
 One colour pair and effect, shown while the pit limiter is on. The default is magenta alternating halves; no
 flag uses magenta, so it cannot be mistaken for one.
 
 ### Race start lights
+
+![Five red start lights coming on one by one, then green for go](docs/images/start-lights.gif)
 
 Mirrors the game's start lights. The segment is divided into one block per light, with a dark LED between
 blocks when there is room, and the blocks come on as the lights do. When the lights go out, the whole segment
@@ -277,6 +291,8 @@ shows the go colour for a moment and then returns to what it normally shows.
 
 ### Impact lights
 
+![Impact lights on a strip](docs/images/impact.gif)
+
 Flashes the segment when the car's G-force reaches a limit, which is what a crash or a hard hit does, and
 carries on for a few seconds afterwards.
 
@@ -295,6 +311,8 @@ carries on for a few seconds afterwards.
 
 ### Lap result flash
 
+![A green flash for a session best lap, then a purple one for an all-time best](docs/images/lap-result.gif)
+
 Flashes the segment as you cross the line when the lap was a best, and shows nothing for any other lap.
 
 | Look | Default | When |
@@ -308,6 +326,8 @@ Flashes the segment as you cross the line when the lap was a best, and shows not
 
 ### Rev lights
 
+![Rev lights filling the strip up to the shift point](docs/images/rev-lights.gif)
+
 A bar that grows with RPM: green for the first half, amber for the next 30%, red for the last 20%. At the shift
 point the whole bar flashes in the shift colour.
 
@@ -319,6 +339,8 @@ point the whole bar flashes in the shift colour.
 
 ### ABS / traction control
 
+![ABS, then traction control, flashing at one end of the strip](docs/images/assists.gif)
+
 A quick flash while ABS or traction control is intervening. By default ABS is orange at the start of the segment
 and TC is cyan at the end, each covering 25%, flashing every 80 ms.
 
@@ -327,6 +349,8 @@ and TC is cyan at the end, each covering 25%, flashing every 80 ms.
 - Flags and the pit limiter hide them.
 
 ### Spotter
+
+![The spotter: a car on the left, then a car on the right](docs/images/spotter.gif)
 
 Lights one end of the segment in red while a car is alongside: the start for a car on the left, the end for a
 car on the right, 30% each by default. Each side has its own colours, effect and area, so the sides can be
@@ -344,6 +368,8 @@ swapped if the strip runs the other way.
 
 ### DRS / push-to-pass
 
+![DRS available, DRS open, then push-to-pass](docs/images/drs.gif)
+
 Three states, each with its own colours, effect and area:
 
 - **DRS available:** a green pulse at the end of the segment.
@@ -354,6 +380,8 @@ Flags and the pit limiter hide them.
 
 ### Fuel warning
 
+![The fuel warning on a strip](docs/images/fuel.gif)
+
 A pulse, orange-red by default, for as long as fuel is low.
 
 - Low means SimHub's estimate of laps left is at or below the limit you set (2 by default). Set the limit to 0 to
@@ -363,6 +391,8 @@ A pulse, orange-red by default, for as long as fuel is low.
 - Flags and the pit limiter hide it.
 
 ### Car tracker
+
+![The car tracker: your car in white driving a lap through six other cars](docs/images/tracker.gif)
 
 The segment becomes a map of the lap, with one dot per car at its position around the track.
 
@@ -393,6 +423,8 @@ just in front of you on the road can therefore be coloured as a backmarker.
 
 ### Delta to best lap
 
+![The delta bar swinging between a gain and a loss](docs/images/delta.gif)
+
 A bar that grows from the middle of the segment: green towards the end while you are gaining on your best lap,
 red towards the start while you are losing. It is full at one second by default.
 
@@ -400,6 +432,8 @@ red towards the start while you are losing. It is full at one second by default.
 - Nothing is shown until a reference lap exists.
 
 ### Gap to the cars ahead and behind
+
+![The gap bars for the car ahead and the car behind](docs/images/gap.gif)
 
 A simpler alternative to the car tracker. You are the LED in the middle of the segment, with a bar each side.
 
@@ -409,6 +443,8 @@ A simpler alternative to the car tracker. You are the LED in the middle of the s
 - "Ahead" and "behind" are places in the standings. The three-second scale and the colours are adjustable.
 
 ### Sector colours
+
+![Three sector blocks lighting one after another](docs/images/sectors.gif)
 
 The segment is divided into three blocks, one per sector. A block lights up when its sector is completed:
 
@@ -424,10 +460,14 @@ The segment is divided into three blocks, one per sector. A block lights up when
 
 ### Pedal bars
 
+![Throttle in green, then brake in red, growing from the middle](docs/images/pedals.gif)
+
 Throttle and brake as two bars from a marker in the middle of the segment: throttle in green towards the end,
 brake in red towards the start. Tick Reverse on the segment to swap the sides.
 
 ### Wheel lock / wheelspin
+
+![A wheel lock in pink, then wheelspin in yellow](docs/images/wheel-slip.gif)
 
 A flash over an area of the segment, like ABS / TC and with the same tempo and area size. By default a locked
 wheel is pink at the start of the segment and wheelspin is yellow at the end.
@@ -441,16 +481,22 @@ wheel is pink at the start of the segment and wheelspin is yellow at the end.
 
 ### G-force ball
 
+![The G-force ball moving from side to side](docs/images/g-ball.gif)
+
 A dot that rests in the middle of the segment and moves towards one end as the sideways G-force grows. It is 3
 LEDs wide and reaches the end at 3 G by default. Which way is left depends on the game: tick Reverse on the
 segment if it moves the wrong way.
 
 ### Speed glow
 
+![The speed glow going from blue at a standstill to red at top speed](docs/images/speed.gif)
+
 The whole segment in a colour between two, by speed: blue standing still, red at 300 km/h by default. It is the
 last display before idle, so it suits a segment that shows nothing else.
 
 ### Gear indicator
+
+<img src="docs/images/matrix-gear.gif" alt="The gear indicator on a 16 x 16 panel, going up through six gears" width="200"> <img src="docs/images/matrix-gear-small.gif" alt="The same on an 8 x 8 panel" width="200">
 
 For [matrix segments](#matrix-segments) with **Gear** ticked. The gear is drawn as large as the panel allows: a
 digit, R or N. Along the top runs a bar of rev lights, in the colours and with the start and shift points of the
@@ -472,6 +518,8 @@ takes one row for every 8 rows of the panel.
 
 ### Tyres and damage
 
+<img src="docs/images/matrix-car.gif" alt="Tyres wearing from green to red on a 16 x 16 panel, then the body turning red with damage" width="200">
+
 For [matrix segments](#matrix-segments). The panel shows the car from above:
 
 - With **Tyres** ticked, a tyre in each corner, from green when new to red when worn. By default a tyre is fully
@@ -482,6 +530,8 @@ For [matrix segments](#matrix-segments). The panel shows the car from above:
 The gear indicator takes their place on a segment that shows it too. None of this has been checked in a game yet.
 
 ### Idle
+
+![The idle look: dim white](docs/images/idle.png)
 
 The resting look of a segment while the game is running, paused or not, and it has nothing else to show: dim
 white by default, with its own colours and effect.
@@ -603,6 +653,7 @@ expression-bodied members.
 | `src/` | The plugin. [ARCHITECTURE.md](ARCHITECTURE.md) explains how its files fit together. |
 | `tests/` | Tests for the settings, the drawing code, the renderer and the updater. Run with `./test.sh`. |
 | `build.sh`, `test.sh`, `tools/` | Build and test scripts for Linux |
+| `pictures.sh`, `tools/pictures/`, `docs/images/` | The pictures in this README and the script that draws them |
 | `build.bat`, `WledForSimHub.csproj` | Build for Windows, and the Visual Studio project |
 | `BUILDING.md` | Build instructions for both |
 | `CHANGELOG.md` | What changed in each version |
@@ -640,6 +691,7 @@ that also does the first three of these, and is then tagged and published:
 2. Adds an entry at the top of `CHANGELOG.md`.
 3. Updates this README: the feature table, the feature reference, and any of Concepts, General settings,
    SimHub properties or Troubleshooting that it touches.
+   When what a feature draws has changed, `./pictures.sh` redraws the pictures; it needs Python with Pillow.
 4. Is tagged `vX.Y.Z`.
 5. Is published on the releases page with the built plugin attached.
 
