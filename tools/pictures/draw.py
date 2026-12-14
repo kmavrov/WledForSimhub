@@ -12,7 +12,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 STRIP_CELL = 24      # pixels per LED on a strip
-PANEL_PIXELS = 240   # width and height of a panel picture
+PANEL_PIXELS = 240   # the longer side of a panel picture, when its LEDs fit the limits below
+PANEL_CELL = (10, 24)  # smallest and largest pixels per LED on a panel
 MARGIN = 8
 BOARD = (16, 16, 18)
 DARK_LED = (38, 38, 42)
@@ -45,7 +46,7 @@ def shown(color):
 
 def draw(frame, width, height):
     rows = max(1, height)
-    cell = STRIP_CELL if height == 0 else PANEL_PIXELS // width
+    cell = STRIP_CELL if height == 0 else min(PANEL_CELL[1], max(PANEL_CELL[0], PANEL_PIXELS // max(width, height)))
     big = cell * SMOOTH
     image = Image.new("RGB", ((width * cell + 2 * MARGIN) * SMOOTH, (rows * cell + 2 * MARGIN) * SMOOTH), BOARD)
     pen = ImageDraw.Draw(image)

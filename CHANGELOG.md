@@ -10,6 +10,17 @@ Versions 0.1.0 to 0.8.0 were numbered after the fact, when versioning was introd
 The repository's history starts at 0.12.1: earlier versions are described here but are not available as tags
 or downloads.
 
+## [0.15.1] - 2026-12-14
+
+### Fixed
+- Gear indicator: the gear no longer touches the rev bar where the panel has room. On a panel whose bar is more
+  than one row, such as 16 x 16, the bar gives up a row to leave a gap; a spare row now goes between the bar
+  and the gear instead of below the gear. Panels with no row to spare, such as 8 x 8, look as before.
+
+### Changed
+- README: pictures of every feature, drawn by the plugin's own code, and the matrix displays on several panel
+  sizes.
+
 ## [0.15.0] - 2026-12-11
 
 ### Added

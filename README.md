@@ -178,9 +178,13 @@ A segment can be an LED matrix: a panel of LEDs in columns and rows. Give it its
 
 One device can hold strips and matrices side by side, as separate segments.
 
-<img src="docs/images/matrix-rev-lights.gif" alt="Rev lights on a 16 x 16 panel, shown as columns" width="200"> <img src="docs/images/matrix-checkered.gif" alt="A checkered flag on a 16 x 16 panel" width="200"> <img src="docs/images/matrix-spotter.gif" alt="The spotter on a 16 x 16 panel: a car passing on the left, then on the right" width="200">
+<img src="docs/images/matrix-rev-lights-16x16.gif" alt="Rev lights on a 16 x 16 panel, shown as columns"> <img src="docs/images/matrix-checkered-16x16.gif" alt="A checkered flag on a 16 x 16 panel"> <img src="docs/images/matrix-spotter-16x16.gif" alt="The spotter on a 16 x 16 panel: a car passing on the left, then on the right">
 
 From left to right: rev lights as columns, a checkered flag, and the spotter view from above.
+
+Panels need not be square. The checkered flag and the spotter on 8 x 8 and on 32 x 8:
+
+<img src="docs/images/matrix-checkered-8x8.gif" alt="A checkered flag on a 8 x 8 panel"> <img src="docs/images/matrix-spotter-8x8.gif" alt="The spotter on a 8 x 8 panel"> <img src="docs/images/matrix-checkered-32x8.gif" alt="A checkered flag on a 32 x 8 panel"> <img src="docs/images/matrix-spotter-32x8.gif" alt="The spotter on a 32 x 8 panel">
 
 ### What a segment shows
 
@@ -496,7 +500,9 @@ last display before idle, so it suits a segment that shows nothing else.
 
 ### Gear indicator
 
-<img src="docs/images/matrix-gear.gif" alt="The gear indicator on a 16 x 16 panel, going up through six gears" width="200"> <img src="docs/images/matrix-gear-small.gif" alt="The same on an 8 x 8 panel" width="200">
+<img src="docs/images/matrix-gear-3x6.gif" alt="The gear indicator on a 3 x 6 panel"> <img src="docs/images/matrix-gear-5x8.gif" alt="The gear indicator on a 5 x 8 panel"> <img src="docs/images/matrix-gear-8x8.gif" alt="The gear indicator on a 8 x 8 panel"> <img src="docs/images/matrix-gear-16x16.gif" alt="The gear indicator on a 16 x 16 panel"> <img src="docs/images/matrix-gear-32x8.gif" alt="The gear indicator on a 32 x 8 panel">
+
+The same test on five panels, as columns x rows: 3 x 6, 5 x 8, 8 x 8, 16 x 16 and 32 x 8.
 
 For [matrix segments](#matrix-segments) with **Gear** ticked. The gear is drawn as large as the panel allows: a
 digit, R or N. Along the top runs a bar of rev lights, in the colours and with the start and shift points of the
@@ -513,12 +519,15 @@ The smallest panels that work, as columns x rows:
 | The larger digit and rev bar | 5 x 8 | 40 |
 
 A smaller panel shows no gear, only the bar. At 3 columns the bar has just three steps, so there the gear changing
-colour is the real shift light. The digit doubles in size from 10 columns and 14 rows below the bar, and the bar
-takes one row for every 8 rows of the panel.
+colour is the real shift light. The digit doubles in size from 10 columns and 14 rows below the bar. The bar
+takes one row for every 8 rows of the panel, and gives one of several rows up when the gear would otherwise
+touch it, as on 16 x 16. With a one-row bar and no row to spare, as on 8 x 8, the gear sits right under the bar.
 
 ### Tyres and damage
 
-<img src="docs/images/matrix-car.gif" alt="Tyres wearing from green to red on a 16 x 16 panel, then the body turning red with damage" width="200">
+<img src="docs/images/matrix-car-8x8.gif" alt="Tyres wearing, then the body turning red with damage, on a 8 x 8 panel"> <img src="docs/images/matrix-car-16x16.gif" alt="Tyres wearing, then the body turning red with damage, on a 16 x 16 panel"> <img src="docs/images/matrix-car-32x8.gif" alt="Tyres wearing, then the body turning red with damage, on a 32 x 8 panel">
+
+Tyres wearing, then damage, on panels of 8 x 8, 16 x 16 and 32 x 8.
 
 For [matrix segments](#matrix-segments). The panel shows the car from above:
 

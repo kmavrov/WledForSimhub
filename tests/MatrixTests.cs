@@ -45,6 +45,11 @@ namespace WledForSimHub.Tests
                 "gg...", Rows(MatrixEffects.Gear(gear, rev, "1", 0.835, 0, 5, 8), 5).Substring(0, 5));
             Check.Equal("twice the room, twice the size",
                 "..ww", Rows(MatrixEffects.Gear(gear, rev, "1", 0, 0, 10, 16), 10).Substring(24, 4));
+            string tall = Rows(MatrixEffects.Gear(gear, rev, "1", 0.835, 0, 16, 16), 16);
+            Check.That("a gear that would touch a two-row bar takes one of its rows as a gap",
+                tall.Substring(0, 2) == "gg" && tall.Substring(17, 16) == "................" && tall.Substring(34, 16).IndexOf('w') >= 0);
+            Check.Equal("a spare row goes between the bar and the gear",
+                ".../.../.w./ww./.w./.w./www", Rows(MatrixEffects.Gear(gear, rev, "1", 0, 0, 3, 7), 3));
             gear.ShowRevBar = false;
             Check.Equal("a small panel gets small letters, and no bar when that is switched off",
                 "w.w/www/www/www/w.w", Rows(MatrixEffects.Gear(gear, rev, "n", 0, 0, 3, 5), 3));

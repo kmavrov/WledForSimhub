@@ -91,6 +91,9 @@ namespace WledForSimHub
         {
             byte[] cells = new byte[width * height * 3];
             int barRows = gear.ShowRevBar ? Math.Max(1, height / RowsPerBarRow) : 0;
+            // A gear that fills everything below the bar would touch it. A bar of more
+            // than one row gives one up, and the gear is drawn one row further down.
+            if (barRows > 1 && GlyphHeight(width, height - barRows) == height - barRows) barRows--;
             if (barRows > 0)
             {
                 byte[] bar = new byte[width * 3];
@@ -170,20 +173,40 @@ namespace WledForSimHub
 
         // ------------------------------------------------------------------ drawing
 
-        /// <summary>Draws one character, as large as fits below the given row and centred there. Unknown characters draw nothing.</summary>
+        /// <summary>Which character size fits in the given room, and how many times enlarged. A scale of 0 means none fits.</summary>
+        private static void FitGlyph(int width, int room, out bool large, out int scale)
+        {
+            large = width >= LargeWidth && room >= LargeHeight;
+            scale = Math.Max(0, Math.Min(width / (large ? LargeWidth : SmallWidth), room / (large ? LargeHeight : SmallHeight)));
+        }
+
+        /// <summary>How many rows a character takes when drawn in the given room; 0 when none fits.</summary>
+        private static int GlyphHeight(int width, int room)
+        {
+            bool large;
+            int scale;
+            FitGlyph(width, room, out large, out scale);
+            return (large ? LargeHeight : SmallHeight) * scale;
+        }
+
+        /// <summary>
+        /// Draws one character, as large as fits below the given row and centred there.
+        /// A spare row that cannot be shared goes above it, away from what is drawn at
+        /// the top. Unknown characters draw nothing.
+        /// </summary>
         private static void DrawGlyph(byte[] cells, int width, int height, string text, int top, byte[] color)
         {
             int index = string.IsNullOrEmpty(text) ? -1 : GlyphOrder.IndexOf(char.ToUpperInvariant(text[0]));
             if (index < 0) return;
 
-            int room = height - top;
-            bool large = width >= LargeWidth && room >= LargeHeight;
-            int glyphWidth = large ? LargeWidth : SmallWidth, glyphHeight = large ? LargeHeight : SmallHeight;
-            int scale = Math.Min(width / glyphWidth, room / glyphHeight);
+            int room = height - top, scale;
+            bool large;
+            FitGlyph(width, room, out large, out scale);
             if (scale < 1) return;
 
+            int glyphWidth = large ? LargeWidth : SmallWidth, glyphHeight = large ? LargeHeight : SmallHeight;
             string[] rows = (large ? LargeGlyphs : SmallGlyphs)[index].Split('/');
-            int left = (width - glyphWidth * scale) / 2, first = top + (room - glyphHeight * scale) / 2;
+            int left = (width - glyphWidth * scale) / 2, first = top + (room - glyphHeight * scale + 1) / 2;
             for (int row = 0; row < glyphHeight; row++)
             {
                 for (int column = 0; column < glyphWidth; column++)

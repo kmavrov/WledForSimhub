@@ -49,7 +49,6 @@ namespace WledForSimHub.Pictures
     {
         private const int StripLeds = 30;
         private const int PanelSide = 16;
-        private const int SmallPanelSide = 8;
         private const int FrameMs = 50;
         /// <summary>Panels have many more LEDs, so half the frames keep their pictures small.</summary>
         private const int PanelFrameMs = 100;
@@ -123,14 +122,19 @@ namespace WledForSimHub.Pictures
             }
         }
 
+        /// <summary>The matrix displays, each on a few panel sizes: columns x rows.</summary>
         private static void Panels()
         {
-            Panel("matrix-gear", PanelSide, new Step(TestKind.Gear, 2 * TestMs));
-            Panel("matrix-gear-small", SmallPanelSide, new Step(TestKind.Gear, 2 * TestMs));
-            Panel("matrix-car", PanelSide, new Step(TestKind.Tyres, TestMs), new Step(TestKind.Damage, TestMs));
-            Panel("matrix-spotter", PanelSide, new Step(TestKind.SpotterLeft, TestMs), new Step(TestKind.SpotterRight, TestMs));
-            Panel("matrix-checkered", PanelSide, new Step(TestKind.Flag, TrackFlag.Checkered, ShortMs));
-            Panel("matrix-rev-lights", PanelSide, new Step(TestKind.RevLights, TestMs));
+            int[][] gearSizes = { new[] { 3, 6 }, new[] { 5, 8 }, new[] { 8, 8 }, new[] { 16, 16 }, new[] { 32, 8 } };
+            int[][] carSizes = { new[] { 8, 8 }, new[] { 16, 16 }, new[] { 32, 8 } };
+            int[][] spotterSizes = { new[] { 8, 8 }, new[] { 16, 16 }, new[] { 32, 8 } };
+            int[][] flagSizes = { new[] { 8, 8 }, new[] { 16, 16 }, new[] { 32, 8 } };
+
+            foreach (int[] size in gearSizes) Panel("matrix-gear", size, new Step(TestKind.Gear, 2 * TestMs));
+            foreach (int[] size in carSizes) Panel("matrix-car", size, new Step(TestKind.Tyres, TestMs), new Step(TestKind.Damage, TestMs));
+            foreach (int[] size in spotterSizes) Panel("matrix-spotter", size, new Step(TestKind.SpotterLeft, TestMs), new Step(TestKind.SpotterRight, TestMs));
+            foreach (int[] size in flagSizes) Panel("matrix-checkered", size, new Step(TestKind.Flag, TrackFlag.Checkered, ShortMs));
+            Panel("matrix-rev-lights", new[] { PanelSide, PanelSide }, new Step(TestKind.RevLights, TestMs));
         }
 
         private static void Strip(string name, Action<WledSettings> change, params Step[] steps)
@@ -138,9 +142,10 @@ namespace WledForSimHub.Pictures
             Record(name, StripLeds, 0, FrameMs, change, steps);
         }
 
-        private static void Panel(string name, int side, params Step[] steps)
+        /// <summary>Records a panel; the picture is named after it and its size, as in "matrix-gear-8x8".</summary>
+        private static void Panel(string name, int[] size, params Step[] steps)
         {
-            Record(name, side, side, PanelFrameMs, null, steps);
+            Record(name + "-" + size[0] + "x" + size[1], size[0], size[1], PanelFrameMs, null, steps);
         }
 
         /// <param name="height">Rows of a panel, or 0 for a strip.</param>
